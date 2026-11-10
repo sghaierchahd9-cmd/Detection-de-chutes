@@ -1,0 +1,25 @@
+services:
+  mosquitto:
+    image: eclipse-mosquitto:2.0.15
+    container_name: mosquitto
+    
+    ports:
+      - "1883:1883" # en mode dev
+      - "8883:8883" # n'activiwhom wa9t Ons ta3mel TLS/mTLS
+    volumes:
+      - ./mosquitto/config/mosquitto.conf:/mosquitto/config/mosquitto.conf
+      - ./mosquitto/data:/mosquitto/data
+      - ./mosquitto/certs:/mosquitto/certs # hadhouma zeda lel certifs Ons
+    
+    networks: [gl3_net] # hadhi bech yconnectiw 3l nafs réseau m3a les autres services fi docker-compose.yml
+    healthcheck: # hadha bech y3ayet 3la mosquitto w ychecki si houwa alive wala la (kayenou ntestiw fl broker ml barra )
+      test: ["CMD-SHELL", "mosquitto_sub -t '$$SYS/#' -C 1 -i healthcheck -W 3"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+    restart: unless-stopped
+
+networks:
+  gl3_net:
+    name: gl3_net
+ # This line defines the network for the mosquitto service. It specifies that the service will be connected to a network named "gl3_net".
