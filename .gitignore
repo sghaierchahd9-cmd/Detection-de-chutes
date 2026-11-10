@@ -1,0 +1,9 @@
+config/*.env
+!config/common.env
+certs/*
+!certs/.gitkeep
+models/*
+!models/.gitkeep
+__pycache__/
+.pytest_cache/
+*.db
