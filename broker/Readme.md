@@ -1,177 +1,52 @@
-# Broker MQTT (Mosquitto) – Projet GL3 « Détection de chutes »
+# Broker MQTT GL3
 
-**Responsable :** P6 (Backend)
-**Statut :** configuration de **développement**, sans chiffrement ni authentification.
-P7 ajoutera TLS/mTLS, les ACL et le port 8883 (voir « Limites et suite »).
-**Contrat de référence :** `CONTRAT_MQTT.md` (v1.0, à valider puis figer par P7).
+Configuration cible du broker Mosquitto conforme au contrat MQTT v1.0 : TLS/mTLS sur `8883/TCP`, connexions anonymes interdites, ACL par identité de certificat, et port `1883/TCP` désactivé.
 
-## À quoi sert ce dossier
+## Certificats
 
-Il fournit un broker Mosquitto prêt à lancer dans Docker, identique sur tous les PC de l'équipe.
-Chaque agent (Vision, Vérification, Sécurité, Communication, Supervision) y publie et s'y abonne.
-
-## Prérequis
-
-- Docker installé **et lancé** (Docker Desktop sous Windows/macOS, Docker Engine sous Linux).
-- Vérification : `docker --version` et `docker compose version`.
-
-## Structure
-
-```
-broker/
-├── docker-compose.yml
-├── README.md
-├── .gitignore                 # mosquitto/data/ et mosquitto/certs/
-└── mosquitto/
-    ├── config/mosquitto.conf  # configuration du broker
-    ├── data/                  # persistance (messages retained), non versionné
-    └── certs/                 # certificats fournis par P7, non versionné
-```
-
-## Démarrage rapide
-
-Depuis le dossier qui contient `docker-compose.yml` :
+Depuis la racine du dépôt, créer la CA locale, le certificat serveur et les certificats clients :
 
 ```bash
-docker compose up -d        # démarre le broker en arrière-plan
-docker compose ps           # l'état doit être "running" (puis "healthy")
-docker compose logs -f      # logs en direct (Ctrl+C pour quitter)
+python -m pip install -r broker/requirements.txt
+python broker/generate_certs.py
 ```
 
-Dans les logs, chercher : `Opening ipv4 listen socket on port 1883`.
+Le script génère `ca.crt`, `broker.crt`/`broker.key` et une paire certificat/clé pour chaque agent du contrat. Le certificat serveur contient les SAN `mosquitto`, `localhost` et `127.0.0.1`; ajoute le nom DNS ou l’IP virtuelle de HAProxy au SAN avant de l’utiliser comme adresse MQTT.
 
-Arrêt : `docker compose down` (les données de `mosquitto/data/` sont conservées).
-Après modification de `mosquitto.conf` : `docker compose restart mosquitto`.
+Les clés privées, dont `ca.key`, restent dans `certs/` et sont exclues de Git. Ne partage que `ca.crt` et la paire client de l’agent concerné. Chaque conteneur agent règle `TLS_CERT` et `TLS_KEY` vers sa propre paire; le CN doit correspondre exactement à son nom d’agent.
 
-> **Erreur « no configuration file provided: not found » :** la commande n'est pas lancée
-> dans le dossier du `docker-compose.yml`. Faire `cd` vers ce dossier, ou utiliser
-> `docker compose -f chemin/vers/docker-compose.yml up -d`.
+## Générer les ACL
 
-## Tester le broker
+Mosquitto utilise le CN du certificat comme nom d’utilisateur. Les identités Vision (`vision_chNN`) et les topics (`site/chambreNN/...`) n’ont pas exactement le même préfixe; le générateur applique la même règle à chaque chambre et écrit les entrées exactes nécessaires pour garantir qu’un agent ne publie que sur sa chambre.
 
-Ouvrir un shell dans le conteneur (même commande sur tous les systèmes) :
+Depuis la racine du dépôt, avant de démarrer le broker :
 
 ```bash
-docker exec -it mosquitto sh
+python broker/generate_acl.py --vision-rooms 12
 ```
 
-Puis, dans ce shell, utiliser **deux terminaux** :
+Pour plusieurs chambres, fournir la liste complète, par exemple `--vision-rooms 12,13,14`. Régénérer les ACL après tout ajout ou retrait d’un agent Vision, puis redémarrer Mosquitto.
+
+## Démarrer
+
+Depuis le dossier `broker/` :
 
 ```bash
-# Terminal 1 : écouter site, agents et sécurité
-mosquitto_sub -v -q 1 -t "site/#" -t "agents/#" -t "securite/#"
-
-# Terminal 2 : publier un message d'essai (QoS 1)
-mosquitto_pub -q 1 -t "site/chambre12/decision" -m '{"test":1}'
-
-# Message retained : un abonné qui arrive après le reçoit quand même
-mosquitto_pub -q 1 -r -t "agents/comm/status" -m '{"source":"comm","etat":"en_ligne"}'
-mosquitto_sub -t "agents/+/status" -v -C 1
+docker compose up -d
+docker compose logs -f mosquitto
 ```
 
-Résultat attendu : le message apparaît dans le terminal 1. Le message retained survit
-à un `docker compose restart mosquitto` (persistance activée).
+Mosquitto ne démarre pas si les certificats requis manquent ou sont invalides. Les agents se connectent à `mosquitto:8883` depuis le réseau Docker `gl3_net`, ou à l’adresse du broker sur le port `8883` depuis l’hôte.
 
-Les topics et formats JSON définitifs sont ceux du contrat MQTT v1.0.
+## Contrôles d’accès
 
-## Se connecter au broker
+- `vision_chNN` publie seulement sur `site/chambreNN/chute` et `agents/vision_chNN/#`, et ne lit aucun topic.
+- Les droits des autres agents suivent le tableau ACL de [`../CONTRAT_MQTT.md`](../CONTRAT_MQTT.md).
+- Les publications ou lectures hors ACL sont refusées par Mosquitto.
+- En production, n’exposer que `8883/TCP`; le port `1883/TCP` est désactivé.
 
-| Depuis | Adresse | Remarque |
-|---|---|---|
-| Un programme sur **le même PC** (agent Python lancé dans VS Code) | `localhost:1883` | Cas le plus courant en développement |
-| Un **autre conteneur Docker** | `mosquitto:1883` | Il doit rejoindre le réseau `gl3_net` (voir ci-dessous) |
-| Un **autre PC** du réseau | `<IP du PC du broker>:1883` | Voir « Partager son broker » |
-
-Dans le squelette d'agent, ces valeurs se règlent par variables d'environnement :
-`MQTT_HOST` et `MQTT_PORT`.
-
-### Rejoindre le réseau `gl3_net` depuis un autre module
-
-Le broker doit être lancé d'abord (il crée le réseau). Dans le `docker-compose.yml` du module :
-
-```yaml
-services:
-  mon_agent:
-    build: .
-    environment:
-      - MQTT_HOST=mosquitto
-      - MQTT_PORT=1883
-      - AGENT_NAME=vision_ch12     # nom imposé par le contrat
-    networks: [gl3_net]
-
-networks:
-  gl3_net:
-    external: true                 # réseau déjà créé par le compose du broker
-```
-
-### Partager son broker avec un autre PC (essais d'intégration)
-
-1. Trouver son adresse IP locale : `ipconfig` (Windows), `ip a` (Linux), `ifconfig` (macOS).
-2. Autoriser le port **1883** entrant dans le pare-feu.
-3. Les PC doivent être sur le même réseau (certains Wi-Fi d'université isolent les clients).
-4. Test depuis l'autre PC : `mosquitto_pub -h <IP> -t test -m hello`.
-
-Attention : avec `allow_anonymous true`, n'importe qui sur le réseau peut publier.
-À limiter à un test court sur un réseau de confiance. Pour restreindre le broker à son
-PC, remplacer `"1883:1883"` par `"127.0.0.1:1883:1883"` dans `ports:`.
-
-## Contrat MQTT : rappel utile
-
-| Élément | Valeur |
-|---|---|
-| Alertes (chute, décision, annulation, sécurité) | QoS 1, non retained |
-| Heartbeat `agents/{agent}/heartbeat` | QoS 0, toutes les 5 s |
-| Status `agents/{agent}/status` (Last Will) | QoS 1, **retained** |
-| Nom d'agent | minuscules, identique à `source` et au CN du certificat (ex. `comm`) |
-| Format | JSON UTF-8 avec `version`, `id`, `source`, `horodatage` |
-
-Mosquitto ne « crée » pas les topics : ils existent dès qu'un client publie.
-Le QoS se règle côté client (publish et subscribe), pas dans le broker.
-
-## Healthcheck
-
-Le conteneur est testé toutes les 10 s : une commande s'abonne à un topic système
-(`$SYS/#`) et attend un message. `docker compose ps` affiche alors `healthy` ou `unhealthy`.
+Après modification de `mosquitto.conf` ou de l’ACL, redémarrer le service :
 
 ```bash
-docker inspect --format "{{json .State.Health}}" mosquitto
+docker compose restart mosquitto
 ```
-
-> Le healthcheck utilise le port 1883 sans authentification. Quand P7 passera sur
-> TLS/mTLS (port 8883, anonyme interdit), il devra être adapté.
-
-## Commandes utiles
-
-| Besoin | Commande |
-|---|---|
-| Voir les logs | `docker compose logs -f mosquitto` |
-| Redémarrer | `docker compose restart mosquitto` |
-| Mettre à jour l'image | `docker compose pull && docker compose up -d` |
-| Lister les conteneurs | `docker ps -a` |
-| Vérifier la syntaxe du compose | `docker compose config` |
-| Supprimer aussi le réseau | `docker compose down` |
-
-## Dépannage
-
-| Problème | Cause probable | Solution |
-|---|---|---|
-| `no configuration file provided` | Mauvais dossier | `cd` vers le dossier du compose ou option `-f` |
-| `Cannot connect to the Docker daemon` | Docker Desktop non lancé | Lancer Docker Desktop, attendre « running » |
-| `port is already allocated` | Le port 1883 est déjà utilisé | Changer en `"1884:1883"` dans `ports:` |
-| `Permission denied` sur `data/` (Linux) | Mosquitto tourne avec l'UID 1883 | `sudo chown -R 1883:1883 mosquitto/data` |
-| Modification de la config sans effet | Lue seulement au démarrage | `docker compose restart mosquitto` |
-| Erreurs de volume (Windows) | Projet dans OneDrive | Déplacer le projet hors de OneDrive, ou dans WSL |
-| Le broker n'accepte que le local | `mosquitto.conf` absent ou vide | Vérifier `mosquitto/config/mosquitto.conf` |
-
-## Limites et suite
-
-- **Sécurité :** configuration de développement. P7 ajoute TLS/mTLS, interdit les connexions
-  anonymes, active les ACL et le port 8883 (le 1883 sera désactivé).
-- **Haute disponibilité :** P5 réutilise cette configuration pour déployer 2 brokers
-  derrière HAProxy (mode TCP).
-- **Pare-feu :** P4 ouvre 1883 en développement, 8883 au final.
-
-## Règles d'équipe rappelées
-
-Tests isolés d'abord avec des simulateurs · un dossier Git et un `docker-compose` par module ·
-aucune image ne quitte la passerelle, seuls des événements pseudonymisés circulent.

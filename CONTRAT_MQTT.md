@@ -211,7 +211,7 @@ Le principe du moindre privilège s’applique à tous les agents. L’identité
 | `isolement` | `agents/isolement/#` | `securite/isolement` |
 | `supervision` | `supervision/alerte_technique`, `agents/supervision/#` | `site/#`, `agents/#`, `securite/#`, `supervision/#` |
 
-Pour chaque chambre `NN`, `vision_chNN` publie uniquement sur `site/chambreNN/chute` et `agents/vision_chNN/#`, et ne lit aucun topic. Une publication sur la chambre d’un autre agent doit être refusée. Une règle générique Mosquitto fondée sur le CN (`%c`) suffit pour appliquer cette règle à toutes les chambres; il n’est pas nécessaire d’écrire une règle distincte par caméra.
+Pour chaque chambre `NN`, `vision_chNN` publie uniquement sur `site/chambreNN/chute` et `agents/vision_chNN/#`, et ne lit aucun topic. Une publication sur la chambre d’un autre agent doit être refusée. Le générateur `broker/generate_acl.py` applique une règle unique de provisionnement à la liste des CN Vision et produit les entrées Mosquitto correspondantes. Cette génération est nécessaire car les topics contiennent `chambreNN` tandis que le CN est `vision_chNN`; une substitution native `%c` ne transforme pas le préfixe `vision_` en `chambre`.
 
 ## 7. Ports du broker (référence pour P4)
 
