@@ -1,0 +1,14 @@
+# config.yaml : valeurs partagées par features.py et tous les scripts
+# (à terme, les seuils par classe de la brique 6 viendront ici aussi)
+
+data_dir: ./fall_keypoints      # contient metadata.csv et keypoints/
+
+vis_min: 0.5                    # visibilité MediaPipe minimale pour garder un point
+trunk_min_px: 5                 # tronc plus court = mesure jugée inutilisable
+usability_min: 0.8              # segment "problématique" si < 80 % d'images utilisables
+
+# Nombre max d'images pendant lesquelles on recopie la dernière pose connue.
+
+k_gap: 3
+
+fps_default: 25                 # Le2i ~25 fps (UR Fall : voir metadata.csv)
