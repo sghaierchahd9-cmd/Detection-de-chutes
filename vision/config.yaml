@@ -11,4 +11,8 @@ usability_min: 0.8              # segment "problématique" si < 80 % d'images ut
 
 k_gap: 3
 
-fps_default: 25                 # Le2i ~25 fps (UR Fall : voir metadata.csv)
+fps_default: 25 
+smooth_s : 0.2 
+speed_lag_s: 0.4
+target_fps: 15 
+k_gap_s: 0.12

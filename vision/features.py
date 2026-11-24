@@ -69,12 +69,15 @@ def ffill_causal(xy, k=None):
     return df.to_numpy().reshape(xy.shape)
 
 
-def load_clean(path, width, height, k=None):
-    """Chargement + masque de visibilité + remplissage causal. Renvoie xy (T, 33, 2) en pixels."""
+def load_clean(path, width, height, k=None, idx=None, work_fps=None):
+    """Chargement + masque de visibilité + (rééchantillonnage) + remplissage causal."""
     xy, vis = load_keypoints(path, width, height)
     xy = mask_visibility(xy, vis)
+    if idx is not None:                       # garder seulement les images à la cadence cible
+        xy = xy[idx]
+    if k is None and work_fps is not None:    # k_gap exprimé en secondes -> en images
+        k = round(CFG["k_gap_s"] * work_fps)
     return ffill_causal(xy, k)
-
 
 # ----------------------------------------------------------------------------
 # 2. Tronc et usabilité
@@ -148,3 +151,22 @@ def frame_features(xy, img_h):
     return pd.DataFrame(
         {"trunk_angle": angle, "head_hip": head_hip, "hip_y": hip_y, "bbox_ratio": ratio}
     )[FEATURE_NAMES]
+
+def smooth_causal(x, fps, smooth_s):
+    x = np.asarray(x, dtype=float)
+    n = max(1, round(smooth_s * fps))
+    s = pd.Series(x).rolling(n, min_periods=1).mean().to_numpy()
+    return np.where(np.isnan(x), np.nan, s)
+
+def speed(s, fps, lag_s):
+    lag = max(1, round(lag_s * fps))
+    v = np.full_like(s, np.nan)
+    v[lag:] = (s[lag:] - s[:-lag]) / (lag / fps)
+    return v
+
+def temporal_features(F, fps, smooth_s, lag_s):
+    out = {}
+    for name in ["trunk_angle", "head_hip", "hip_y"]:
+        s = smooth_causal(F[name].to_numpy(), fps, smooth_s)
+        out["d_" + name] = speed(s, fps, lag_s)
+    return pd.DataFrame(out, index=F.index)
