@@ -12,7 +12,7 @@ class OfflineQueue:
             seq INTEGER PRIMARY KEY AUTOINCREMENT,
             topic TEXT NOT NULL, payload TEXT NOT NULL, qos INTEGER NOT NULL)""")
         self.db.commit()
-    // 4 hajet ynajmou ysirou l alerte: push , peek, delete, count    
+    ''' 4 hajet ynajmou ysirou l alerte: push , peek, delete, count  '''  
 
     def push(self, topic, msg: dict, qos):
         with self.lock:
