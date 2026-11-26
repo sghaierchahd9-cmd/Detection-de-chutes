@@ -1,0 +1,1090 @@
+{
+ "protocole": "leave-one-scene-out ; validation interne par video (stratifiee chute/normale) ; fenetres ambigues (y=-1) a exclure",
+ "windows_file": "windows.npz",
+ "n_windows": 3964,
+ "smooth_s": 0.1,
+ "seed": 0,
+ "val_frac": 0.2,
+ "scenes": [
+  "Coffee_room_01",
+  "Coffee_room_02",
+  "Home_01",
+  "Home_02"
+ ],
+ "videos": {
+  "le2i_Coffee_room_01_video_(1)": {
+   "scene": "Coffee_room_01",
+   "chute": true
+  },
+  "le2i_Coffee_room_01_video_(10)": {
+   "scene": "Coffee_room_01",
+   "chute": true
+  },
+  "le2i_Coffee_room_01_video_(11)": {
+   "scene": "Coffee_room_01",
+   "chute": true
+  },
+  "le2i_Coffee_room_01_video_(12)": {
+   "scene": "Coffee_room_01",
+   "chute": true
+  },
+  "le2i_Coffee_room_01_video_(13)": {
+   "scene": "Coffee_room_01",
+   "chute": true
+  },
+  "le2i_Coffee_room_01_video_(14)": {
+   "scene": "Coffee_room_01",
+   "chute": true
+  },
+  "le2i_Coffee_room_01_video_(15)": {
+   "scene": "Coffee_room_01",
+   "chute": true
+  },
+  "le2i_Coffee_room_01_video_(16)": {
+   "scene": "Coffee_room_01",
+   "chute": true
+  },
+  "le2i_Coffee_room_01_video_(17)": {
+   "scene": "Coffee_room_01",
+   "chute": true
+  },
+  "le2i_Coffee_room_01_video_(18)": {
+   "scene": "Coffee_room_01",
+   "chute": true
+  },
+  "le2i_Coffee_room_01_video_(19)": {
+   "scene": "Coffee_room_01",
+   "chute": true
+  },
+  "le2i_Coffee_room_01_video_(2)": {
+   "scene": "Coffee_room_01",
+   "chute": true
+  },
+  "le2i_Coffee_room_01_video_(20)": {
+   "scene": "Coffee_room_01",
+   "chute": true
+  },
+  "le2i_Coffee_room_01_video_(21)": {
+   "scene": "Coffee_room_01",
+   "chute": true
+  },
+  "le2i_Coffee_room_01_video_(22)": {
+   "scene": "Coffee_room_01",
+   "chute": true
+  },
+  "le2i_Coffee_room_01_video_(23)": {
+   "scene": "Coffee_room_01",
+   "chute": true
+  },
+  "le2i_Coffee_room_01_video_(24)": {
+   "scene": "Coffee_room_01",
+   "chute": true
+  },
+  "le2i_Coffee_room_01_video_(25)": {
+   "scene": "Coffee_room_01",
+   "chute": true
+  },
+  "le2i_Coffee_room_01_video_(27)": {
+   "scene": "Coffee_room_01",
+   "chute": true
+  },
+  "le2i_Coffee_room_01_video_(28)": {
+   "scene": "Coffee_room_01",
+   "chute": true
+  },
+  "le2i_Coffee_room_01_video_(29)": {
+   "scene": "Coffee_room_01",
+   "chute": true
+  },
+  "le2i_Coffee_room_01_video_(3)": {
+   "scene": "Coffee_room_01",
+   "chute": true
+  },
+  "le2i_Coffee_room_01_video_(30)": {
+   "scene": "Coffee_room_01",
+   "chute": true
+  },
+  "le2i_Coffee_room_01_video_(31)": {
+   "scene": "Coffee_room_01",
+   "chute": true
+  },
+  "le2i_Coffee_room_01_video_(32)": {
+   "scene": "Coffee_room_01",
+   "chute": true
+  },
+  "le2i_Coffee_room_01_video_(33)": {
+   "scene": "Coffee_room_01",
+   "chute": true
+  },
+  "le2i_Coffee_room_01_video_(34)": {
+   "scene": "Coffee_room_01",
+   "chute": true
+  },
+  "le2i_Coffee_room_01_video_(35)": {
+   "scene": "Coffee_room_01",
+   "chute": true
+  },
+  "le2i_Coffee_room_01_video_(36)": {
+   "scene": "Coffee_room_01",
+   "chute": true
+  },
+  "le2i_Coffee_room_01_video_(37)": {
+   "scene": "Coffee_room_01",
+   "chute": true
+  },
+  "le2i_Coffee_room_01_video_(38)": {
+   "scene": "Coffee_room_01",
+   "chute": true
+  },
+  "le2i_Coffee_room_01_video_(39)": {
+   "scene": "Coffee_room_01",
+   "chute": true
+  },
+  "le2i_Coffee_room_01_video_(4)": {
+   "scene": "Coffee_room_01",
+   "chute": true
+  },
+  "le2i_Coffee_room_01_video_(40)": {
+   "scene": "Coffee_room_01",
+   "chute": true
+  },
+  "le2i_Coffee_room_01_video_(41)": {
+   "scene": "Coffee_room_01",
+   "chute": true
+  },
+  "le2i_Coffee_room_01_video_(42)": {
+   "scene": "Coffee_room_01",
+   "chute": true
+  },
+  "le2i_Coffee_room_01_video_(43)": {
+   "scene": "Coffee_room_01",
+   "chute": true
+  },
+  "le2i_Coffee_room_01_video_(44)": {
+   "scene": "Coffee_room_01",
+   "chute": true
+  },
+  "le2i_Coffee_room_01_video_(45)": {
+   "scene": "Coffee_room_01",
+   "chute": true
+  },
+  "le2i_Coffee_room_01_video_(46)": {
+   "scene": "Coffee_room_01",
+   "chute": true
+  },
+  "le2i_Coffee_room_01_video_(47)": {
+   "scene": "Coffee_room_01",
+   "chute": true
+  },
+  "le2i_Coffee_room_01_video_(48)": {
+   "scene": "Coffee_room_01",
+   "chute": true
+  },
+  "le2i_Coffee_room_01_video_(5)": {
+   "scene": "Coffee_room_01",
+   "chute": true
+  },
+  "le2i_Coffee_room_01_video_(6)": {
+   "scene": "Coffee_room_01",
+   "chute": true
+  },
+  "le2i_Coffee_room_01_video_(7)": {
+   "scene": "Coffee_room_01",
+   "chute": true
+  },
+  "le2i_Coffee_room_01_video_(8)": {
+   "scene": "Coffee_room_01",
+   "chute": true
+  },
+  "le2i_Coffee_room_01_video_(9)": {
+   "scene": "Coffee_room_01",
+   "chute": true
+  },
+  "le2i_Coffee_room_02_video_(49)": {
+   "scene": "Coffee_room_02",
+   "chute": true
+  },
+  "le2i_Coffee_room_02_video_(51)": {
+   "scene": "Coffee_room_02",
+   "chute": true
+  },
+  "le2i_Coffee_room_02_video_(53)": {
+   "scene": "Coffee_room_02",
+   "chute": true
+  },
+  "le2i_Coffee_room_02_video_(54)": {
+   "scene": "Coffee_room_02",
+   "chute": true
+  },
+  "le2i_Coffee_room_02_video_(55)": {
+   "scene": "Coffee_room_02",
+   "chute": true
+  },
+  "le2i_Coffee_room_02_video_(56)": {
+   "scene": "Coffee_room_02",
+   "chute": true
+  },
+  "le2i_Coffee_room_02_video_(57)": {
+   "scene": "Coffee_room_02",
+   "chute": true
+  },
+  "le2i_Coffee_room_02_video_(58)": {
+   "scene": "Coffee_room_02",
+   "chute": true
+  },
+  "le2i_Coffee_room_02_video_(59)": {
+   "scene": "Coffee_room_02",
+   "chute": true
+  },
+  "le2i_Coffee_room_02_video_(60)": {
+   "scene": "Coffee_room_02",
+   "chute": true
+  },
+  "le2i_Coffee_room_02_video_(61)": {
+   "scene": "Coffee_room_02",
+   "chute": false
+  },
+  "le2i_Coffee_room_02_video_(62)": {
+   "scene": "Coffee_room_02",
+   "chute": true
+  },
+  "le2i_Coffee_room_02_video_(63)": {
+   "scene": "Coffee_room_02",
+   "chute": false
+  },
+  "le2i_Coffee_room_02_video_(64)": {
+   "scene": "Coffee_room_02",
+   "chute": true
+  },
+  "le2i_Coffee_room_02_video_(65)": {
+   "scene": "Coffee_room_02",
+   "chute": false
+  },
+  "le2i_Coffee_room_02_video_(66)": {
+   "scene": "Coffee_room_02",
+   "chute": false
+  },
+  "le2i_Coffee_room_02_video_(67)": {
+   "scene": "Coffee_room_02",
+   "chute": false
+  },
+  "le2i_Coffee_room_02_video_(68)": {
+   "scene": "Coffee_room_02",
+   "chute": false
+  },
+  "le2i_Coffee_room_02_video_(69)": {
+   "scene": "Coffee_room_02",
+   "chute": false
+  },
+  "le2i_Coffee_room_02_video_(70)": {
+   "scene": "Coffee_room_02",
+   "chute": false
+  },
+  "le2i_Home_01_video_(1)": {
+   "scene": "Home_01",
+   "chute": true
+  },
+  "le2i_Home_01_video_(10)": {
+   "scene": "Home_01",
+   "chute": true
+  },
+  "le2i_Home_01_video_(11)": {
+   "scene": "Home_01",
+   "chute": true
+  },
+  "le2i_Home_01_video_(12)": {
+   "scene": "Home_01",
+   "chute": true
+  },
+  "le2i_Home_01_video_(13)": {
+   "scene": "Home_01",
+   "chute": true
+  },
+  "le2i_Home_01_video_(14)": {
+   "scene": "Home_01",
+   "chute": true
+  },
+  "le2i_Home_01_video_(15)": {
+   "scene": "Home_01",
+   "chute": true
+  },
+  "le2i_Home_01_video_(16)": {
+   "scene": "Home_01",
+   "chute": true
+  },
+  "le2i_Home_01_video_(17)": {
+   "scene": "Home_01",
+   "chute": true
+  },
+  "le2i_Home_01_video_(18)": {
+   "scene": "Home_01",
+   "chute": true
+  },
+  "le2i_Home_01_video_(19)": {
+   "scene": "Home_01",
+   "chute": true
+  },
+  "le2i_Home_01_video_(2)": {
+   "scene": "Home_01",
+   "chute": true
+  },
+  "le2i_Home_01_video_(20)": {
+   "scene": "Home_01",
+   "chute": true
+  },
+  "le2i_Home_01_video_(21)": {
+   "scene": "Home_01",
+   "chute": true
+  },
+  "le2i_Home_01_video_(22)": {
+   "scene": "Home_01",
+   "chute": true
+  },
+  "le2i_Home_01_video_(23)": {
+   "scene": "Home_01",
+   "chute": true
+  },
+  "le2i_Home_01_video_(24)": {
+   "scene": "Home_01",
+   "chute": true
+  },
+  "le2i_Home_01_video_(25)": {
+   "scene": "Home_01",
+   "chute": true
+  },
+  "le2i_Home_01_video_(26)": {
+   "scene": "Home_01",
+   "chute": true
+  },
+  "le2i_Home_01_video_(27)": {
+   "scene": "Home_01",
+   "chute": true
+  },
+  "le2i_Home_01_video_(28)": {
+   "scene": "Home_01",
+   "chute": true
+  },
+  "le2i_Home_01_video_(29)": {
+   "scene": "Home_01",
+   "chute": true
+  },
+  "le2i_Home_01_video_(3)": {
+   "scene": "Home_01",
+   "chute": true
+  },
+  "le2i_Home_01_video_(30)": {
+   "scene": "Home_01",
+   "chute": true
+  },
+  "le2i_Home_01_video_(4)": {
+   "scene": "Home_01",
+   "chute": true
+  },
+  "le2i_Home_01_video_(5)": {
+   "scene": "Home_01",
+   "chute": true
+  },
+  "le2i_Home_01_video_(6)": {
+   "scene": "Home_01",
+   "chute": true
+  },
+  "le2i_Home_01_video_(7)": {
+   "scene": "Home_01",
+   "chute": true
+  },
+  "le2i_Home_01_video_(8)": {
+   "scene": "Home_01",
+   "chute": true
+  },
+  "le2i_Home_01_video_(9)": {
+   "scene": "Home_01",
+   "chute": true
+  },
+  "le2i_Home_02_video_(31)": {
+   "scene": "Home_02",
+   "chute": true
+  },
+  "le2i_Home_02_video_(32)": {
+   "scene": "Home_02",
+   "chute": true
+  },
+  "le2i_Home_02_video_(33)": {
+   "scene": "Home_02",
+   "chute": true
+  },
+  "le2i_Home_02_video_(34)": {
+   "scene": "Home_02",
+   "chute": true
+  },
+  "le2i_Home_02_video_(35)": {
+   "scene": "Home_02",
+   "chute": true
+  },
+  "le2i_Home_02_video_(36)": {
+   "scene": "Home_02",
+   "chute": true
+  },
+  "le2i_Home_02_video_(37)": {
+   "scene": "Home_02",
+   "chute": true
+  },
+  "le2i_Home_02_video_(38)": {
+   "scene": "Home_02",
+   "chute": false
+  },
+  "le2i_Home_02_video_(39)": {
+   "scene": "Home_02",
+   "chute": false
+  },
+  "le2i_Home_02_video_(40)": {
+   "scene": "Home_02",
+   "chute": false
+  },
+  "le2i_Home_02_video_(41)": {
+   "scene": "Home_02",
+   "chute": false
+  },
+  "le2i_Home_02_video_(42)": {
+   "scene": "Home_02",
+   "chute": false
+  },
+  "le2i_Home_02_video_(43)": {
+   "scene": "Home_02",
+   "chute": false
+  },
+  "le2i_Home_02_video_(44)": {
+   "scene": "Home_02",
+   "chute": false
+  },
+  "le2i_Home_02_video_(45)": {
+   "scene": "Home_02",
+   "chute": false
+  },
+  "le2i_Home_02_video_(46)": {
+   "scene": "Home_02",
+   "chute": false
+  },
+  "le2i_Home_02_video_(47)": {
+   "scene": "Home_02",
+   "chute": false
+  },
+  "le2i_Home_02_video_(48)": {
+   "scene": "Home_02",
+   "chute": false
+  },
+  "le2i_Home_02_video_(49)": {
+   "scene": "Home_02",
+   "chute": false
+  },
+  "le2i_Home_02_video_(50)": {
+   "scene": "Home_02",
+   "chute": false
+  },
+  "le2i_Home_02_video_(51)": {
+   "scene": "Home_02",
+   "chute": false
+  },
+  "le2i_Home_02_video_(52)": {
+   "scene": "Home_02",
+   "chute": false
+  },
+  "le2i_Home_02_video_(53)": {
+   "scene": "Home_02",
+   "chute": false
+  },
+  "le2i_Home_02_video_(54)": {
+   "scene": "Home_02",
+   "chute": false
+  },
+  "le2i_Home_02_video_(55)": {
+   "scene": "Home_02",
+   "chute": false
+  },
+  "le2i_Home_02_video_(56)": {
+   "scene": "Home_02",
+   "chute": false
+  },
+  "le2i_Home_02_video_(57)": {
+   "scene": "Home_02",
+   "chute": false
+  },
+  "le2i_Home_02_video_(58)": {
+   "scene": "Home_02",
+   "chute": false
+  },
+  "le2i_Home_02_video_(59)": {
+   "scene": "Home_02",
+   "chute": false
+  },
+  "le2i_Home_02_video_(60)": {
+   "scene": "Home_02",
+   "chute": false
+  }
+ },
+ "folds": [
+  {
+   "test_scene": "Coffee_room_01",
+   "train_scenes": [
+    "Coffee_room_02",
+    "Home_01",
+    "Home_02"
+   ],
+   "train_videos": [
+    "le2i_Coffee_room_02_video_(53)",
+    "le2i_Coffee_room_02_video_(55)",
+    "le2i_Coffee_room_02_video_(56)",
+    "le2i_Coffee_room_02_video_(57)",
+    "le2i_Coffee_room_02_video_(58)",
+    "le2i_Coffee_room_02_video_(60)",
+    "le2i_Coffee_room_02_video_(62)",
+    "le2i_Coffee_room_02_video_(63)",
+    "le2i_Coffee_room_02_video_(65)",
+    "le2i_Coffee_room_02_video_(66)",
+    "le2i_Coffee_room_02_video_(67)",
+    "le2i_Coffee_room_02_video_(68)",
+    "le2i_Coffee_room_02_video_(69)",
+    "le2i_Home_01_video_(1)",
+    "le2i_Home_01_video_(11)",
+    "le2i_Home_01_video_(12)",
+    "le2i_Home_01_video_(13)",
+    "le2i_Home_01_video_(14)",
+    "le2i_Home_01_video_(15)",
+    "le2i_Home_01_video_(16)",
+    "le2i_Home_01_video_(17)",
+    "le2i_Home_01_video_(19)",
+    "le2i_Home_01_video_(2)",
+    "le2i_Home_01_video_(20)",
+    "le2i_Home_01_video_(21)",
+    "le2i_Home_01_video_(23)",
+    "le2i_Home_01_video_(24)",
+    "le2i_Home_01_video_(25)",
+    "le2i_Home_01_video_(26)",
+    "le2i_Home_01_video_(27)",
+    "le2i_Home_01_video_(28)",
+    "le2i_Home_01_video_(29)",
+    "le2i_Home_01_video_(30)",
+    "le2i_Home_01_video_(4)",
+    "le2i_Home_01_video_(5)",
+    "le2i_Home_01_video_(6)",
+    "le2i_Home_01_video_(8)",
+    "le2i_Home_01_video_(9)",
+    "le2i_Home_02_video_(31)",
+    "le2i_Home_02_video_(32)",
+    "le2i_Home_02_video_(33)",
+    "le2i_Home_02_video_(34)",
+    "le2i_Home_02_video_(35)",
+    "le2i_Home_02_video_(36)",
+    "le2i_Home_02_video_(37)",
+    "le2i_Home_02_video_(38)",
+    "le2i_Home_02_video_(39)",
+    "le2i_Home_02_video_(40)",
+    "le2i_Home_02_video_(41)",
+    "le2i_Home_02_video_(43)",
+    "le2i_Home_02_video_(44)",
+    "le2i_Home_02_video_(45)",
+    "le2i_Home_02_video_(46)",
+    "le2i_Home_02_video_(47)",
+    "le2i_Home_02_video_(48)",
+    "le2i_Home_02_video_(50)",
+    "le2i_Home_02_video_(51)",
+    "le2i_Home_02_video_(53)",
+    "le2i_Home_02_video_(55)",
+    "le2i_Home_02_video_(56)",
+    "le2i_Home_02_video_(57)",
+    "le2i_Home_02_video_(58)",
+    "le2i_Home_02_video_(59)",
+    "le2i_Home_02_video_(60)"
+   ],
+   "val_videos": [
+    "le2i_Coffee_room_02_video_(49)",
+    "le2i_Coffee_room_02_video_(51)",
+    "le2i_Coffee_room_02_video_(54)",
+    "le2i_Coffee_room_02_video_(59)",
+    "le2i_Coffee_room_02_video_(61)",
+    "le2i_Coffee_room_02_video_(64)",
+    "le2i_Coffee_room_02_video_(70)",
+    "le2i_Home_01_video_(10)",
+    "le2i_Home_01_video_(18)",
+    "le2i_Home_01_video_(22)",
+    "le2i_Home_01_video_(3)",
+    "le2i_Home_01_video_(7)",
+    "le2i_Home_02_video_(42)",
+    "le2i_Home_02_video_(49)",
+    "le2i_Home_02_video_(52)",
+    "le2i_Home_02_video_(54)"
+   ],
+   "test_videos": [
+    "le2i_Coffee_room_01_video_(1)",
+    "le2i_Coffee_room_01_video_(10)",
+    "le2i_Coffee_room_01_video_(11)",
+    "le2i_Coffee_room_01_video_(12)",
+    "le2i_Coffee_room_01_video_(13)",
+    "le2i_Coffee_room_01_video_(14)",
+    "le2i_Coffee_room_01_video_(15)",
+    "le2i_Coffee_room_01_video_(16)",
+    "le2i_Coffee_room_01_video_(17)",
+    "le2i_Coffee_room_01_video_(18)",
+    "le2i_Coffee_room_01_video_(19)",
+    "le2i_Coffee_room_01_video_(2)",
+    "le2i_Coffee_room_01_video_(20)",
+    "le2i_Coffee_room_01_video_(21)",
+    "le2i_Coffee_room_01_video_(22)",
+    "le2i_Coffee_room_01_video_(23)",
+    "le2i_Coffee_room_01_video_(24)",
+    "le2i_Coffee_room_01_video_(25)",
+    "le2i_Coffee_room_01_video_(27)",
+    "le2i_Coffee_room_01_video_(28)",
+    "le2i_Coffee_room_01_video_(29)",
+    "le2i_Coffee_room_01_video_(3)",
+    "le2i_Coffee_room_01_video_(30)",
+    "le2i_Coffee_room_01_video_(31)",
+    "le2i_Coffee_room_01_video_(32)",
+    "le2i_Coffee_room_01_video_(33)",
+    "le2i_Coffee_room_01_video_(34)",
+    "le2i_Coffee_room_01_video_(35)",
+    "le2i_Coffee_room_01_video_(36)",
+    "le2i_Coffee_room_01_video_(37)",
+    "le2i_Coffee_room_01_video_(38)",
+    "le2i_Coffee_room_01_video_(39)",
+    "le2i_Coffee_room_01_video_(4)",
+    "le2i_Coffee_room_01_video_(40)",
+    "le2i_Coffee_room_01_video_(41)",
+    "le2i_Coffee_room_01_video_(42)",
+    "le2i_Coffee_room_01_video_(43)",
+    "le2i_Coffee_room_01_video_(44)",
+    "le2i_Coffee_room_01_video_(45)",
+    "le2i_Coffee_room_01_video_(46)",
+    "le2i_Coffee_room_01_video_(47)",
+    "le2i_Coffee_room_01_video_(48)",
+    "le2i_Coffee_room_01_video_(5)",
+    "le2i_Coffee_room_01_video_(6)",
+    "le2i_Coffee_room_01_video_(7)",
+    "le2i_Coffee_room_01_video_(8)",
+    "le2i_Coffee_room_01_video_(9)"
+   ]
+  },
+  {
+   "test_scene": "Coffee_room_02",
+   "train_scenes": [
+    "Coffee_room_01",
+    "Home_01",
+    "Home_02"
+   ],
+   "train_videos": [
+    "le2i_Coffee_room_01_video_(10)",
+    "le2i_Coffee_room_01_video_(11)",
+    "le2i_Coffee_room_01_video_(14)",
+    "le2i_Coffee_room_01_video_(15)",
+    "le2i_Coffee_room_01_video_(16)",
+    "le2i_Coffee_room_01_video_(17)",
+    "le2i_Coffee_room_01_video_(18)",
+    "le2i_Coffee_room_01_video_(19)",
+    "le2i_Coffee_room_01_video_(2)",
+    "le2i_Coffee_room_01_video_(20)",
+    "le2i_Coffee_room_01_video_(21)",
+    "le2i_Coffee_room_01_video_(22)",
+    "le2i_Coffee_room_01_video_(23)",
+    "le2i_Coffee_room_01_video_(25)",
+    "le2i_Coffee_room_01_video_(28)",
+    "le2i_Coffee_room_01_video_(30)",
+    "le2i_Coffee_room_01_video_(31)",
+    "le2i_Coffee_room_01_video_(32)",
+    "le2i_Coffee_room_01_video_(33)",
+    "le2i_Coffee_room_01_video_(34)",
+    "le2i_Coffee_room_01_video_(35)",
+    "le2i_Coffee_room_01_video_(36)",
+    "le2i_Coffee_room_01_video_(37)",
+    "le2i_Coffee_room_01_video_(38)",
+    "le2i_Coffee_room_01_video_(39)",
+    "le2i_Coffee_room_01_video_(4)",
+    "le2i_Coffee_room_01_video_(40)",
+    "le2i_Coffee_room_01_video_(41)",
+    "le2i_Coffee_room_01_video_(43)",
+    "le2i_Coffee_room_01_video_(44)",
+    "le2i_Coffee_room_01_video_(45)",
+    "le2i_Coffee_room_01_video_(47)",
+    "le2i_Coffee_room_01_video_(48)",
+    "le2i_Coffee_room_01_video_(5)",
+    "le2i_Coffee_room_01_video_(6)",
+    "le2i_Coffee_room_01_video_(7)",
+    "le2i_Coffee_room_01_video_(8)",
+    "le2i_Coffee_room_01_video_(9)",
+    "le2i_Home_01_video_(1)",
+    "le2i_Home_01_video_(10)",
+    "le2i_Home_01_video_(11)",
+    "le2i_Home_01_video_(12)",
+    "le2i_Home_01_video_(13)",
+    "le2i_Home_01_video_(14)",
+    "le2i_Home_01_video_(15)",
+    "le2i_Home_01_video_(16)",
+    "le2i_Home_01_video_(17)",
+    "le2i_Home_01_video_(18)",
+    "le2i_Home_01_video_(19)",
+    "le2i_Home_01_video_(20)",
+    "le2i_Home_01_video_(21)",
+    "le2i_Home_01_video_(23)",
+    "le2i_Home_01_video_(25)",
+    "le2i_Home_01_video_(26)",
+    "le2i_Home_01_video_(27)",
+    "le2i_Home_01_video_(29)",
+    "le2i_Home_01_video_(30)",
+    "le2i_Home_01_video_(5)",
+    "le2i_Home_01_video_(6)",
+    "le2i_Home_01_video_(7)",
+    "le2i_Home_01_video_(8)",
+    "le2i_Home_01_video_(9)",
+    "le2i_Home_02_video_(32)",
+    "le2i_Home_02_video_(33)",
+    "le2i_Home_02_video_(34)",
+    "le2i_Home_02_video_(36)",
+    "le2i_Home_02_video_(37)",
+    "le2i_Home_02_video_(39)",
+    "le2i_Home_02_video_(40)",
+    "le2i_Home_02_video_(41)",
+    "le2i_Home_02_video_(42)",
+    "le2i_Home_02_video_(43)",
+    "le2i_Home_02_video_(45)",
+    "le2i_Home_02_video_(47)",
+    "le2i_Home_02_video_(48)",
+    "le2i_Home_02_video_(50)",
+    "le2i_Home_02_video_(51)",
+    "le2i_Home_02_video_(53)",
+    "le2i_Home_02_video_(54)",
+    "le2i_Home_02_video_(55)",
+    "le2i_Home_02_video_(56)",
+    "le2i_Home_02_video_(57)",
+    "le2i_Home_02_video_(58)",
+    "le2i_Home_02_video_(59)",
+    "le2i_Home_02_video_(60)"
+   ],
+   "val_videos": [
+    "le2i_Coffee_room_01_video_(1)",
+    "le2i_Coffee_room_01_video_(12)",
+    "le2i_Coffee_room_01_video_(13)",
+    "le2i_Coffee_room_01_video_(24)",
+    "le2i_Coffee_room_01_video_(27)",
+    "le2i_Coffee_room_01_video_(29)",
+    "le2i_Coffee_room_01_video_(3)",
+    "le2i_Coffee_room_01_video_(42)",
+    "le2i_Coffee_room_01_video_(46)",
+    "le2i_Home_01_video_(2)",
+    "le2i_Home_01_video_(22)",
+    "le2i_Home_01_video_(24)",
+    "le2i_Home_01_video_(28)",
+    "le2i_Home_01_video_(3)",
+    "le2i_Home_01_video_(4)",
+    "le2i_Home_02_video_(31)",
+    "le2i_Home_02_video_(35)",
+    "le2i_Home_02_video_(38)",
+    "le2i_Home_02_video_(44)",
+    "le2i_Home_02_video_(46)",
+    "le2i_Home_02_video_(49)",
+    "le2i_Home_02_video_(52)"
+   ],
+   "test_videos": [
+    "le2i_Coffee_room_02_video_(49)",
+    "le2i_Coffee_room_02_video_(51)",
+    "le2i_Coffee_room_02_video_(53)",
+    "le2i_Coffee_room_02_video_(54)",
+    "le2i_Coffee_room_02_video_(55)",
+    "le2i_Coffee_room_02_video_(56)",
+    "le2i_Coffee_room_02_video_(57)",
+    "le2i_Coffee_room_02_video_(58)",
+    "le2i_Coffee_room_02_video_(59)",
+    "le2i_Coffee_room_02_video_(60)",
+    "le2i_Coffee_room_02_video_(61)",
+    "le2i_Coffee_room_02_video_(62)",
+    "le2i_Coffee_room_02_video_(63)",
+    "le2i_Coffee_room_02_video_(64)",
+    "le2i_Coffee_room_02_video_(65)",
+    "le2i_Coffee_room_02_video_(66)",
+    "le2i_Coffee_room_02_video_(67)",
+    "le2i_Coffee_room_02_video_(68)",
+    "le2i_Coffee_room_02_video_(69)",
+    "le2i_Coffee_room_02_video_(70)"
+   ]
+  },
+  {
+   "test_scene": "Home_01",
+   "train_scenes": [
+    "Coffee_room_01",
+    "Coffee_room_02",
+    "Home_02"
+   ],
+   "train_videos": [
+    "le2i_Coffee_room_01_video_(1)",
+    "le2i_Coffee_room_01_video_(10)",
+    "le2i_Coffee_room_01_video_(11)",
+    "le2i_Coffee_room_01_video_(14)",
+    "le2i_Coffee_room_01_video_(15)",
+    "le2i_Coffee_room_01_video_(18)",
+    "le2i_Coffee_room_01_video_(19)",
+    "le2i_Coffee_room_01_video_(2)",
+    "le2i_Coffee_room_01_video_(20)",
+    "le2i_Coffee_room_01_video_(22)",
+    "le2i_Coffee_room_01_video_(23)",
+    "le2i_Coffee_room_01_video_(25)",
+    "le2i_Coffee_room_01_video_(27)",
+    "le2i_Coffee_room_01_video_(28)",
+    "le2i_Coffee_room_01_video_(29)",
+    "le2i_Coffee_room_01_video_(31)",
+    "le2i_Coffee_room_01_video_(32)",
+    "le2i_Coffee_room_01_video_(33)",
+    "le2i_Coffee_room_01_video_(34)",
+    "le2i_Coffee_room_01_video_(36)",
+    "le2i_Coffee_room_01_video_(37)",
+    "le2i_Coffee_room_01_video_(38)",
+    "le2i_Coffee_room_01_video_(39)",
+    "le2i_Coffee_room_01_video_(4)",
+    "le2i_Coffee_room_01_video_(40)",
+    "le2i_Coffee_room_01_video_(41)",
+    "le2i_Coffee_room_01_video_(43)",
+    "le2i_Coffee_room_01_video_(44)",
+    "le2i_Coffee_room_01_video_(45)",
+    "le2i_Coffee_room_01_video_(46)",
+    "le2i_Coffee_room_01_video_(47)",
+    "le2i_Coffee_room_01_video_(48)",
+    "le2i_Coffee_room_01_video_(5)",
+    "le2i_Coffee_room_01_video_(6)",
+    "le2i_Coffee_room_01_video_(7)",
+    "le2i_Coffee_room_01_video_(8)",
+    "le2i_Coffee_room_01_video_(9)",
+    "le2i_Coffee_room_02_video_(49)",
+    "le2i_Coffee_room_02_video_(51)",
+    "le2i_Coffee_room_02_video_(53)",
+    "le2i_Coffee_room_02_video_(54)",
+    "le2i_Coffee_room_02_video_(55)",
+    "le2i_Coffee_room_02_video_(58)",
+    "le2i_Coffee_room_02_video_(59)",
+    "le2i_Coffee_room_02_video_(60)",
+    "le2i_Coffee_room_02_video_(61)",
+    "le2i_Coffee_room_02_video_(62)",
+    "le2i_Coffee_room_02_video_(63)",
+    "le2i_Coffee_room_02_video_(64)",
+    "le2i_Coffee_room_02_video_(66)",
+    "le2i_Coffee_room_02_video_(67)",
+    "le2i_Coffee_room_02_video_(68)",
+    "le2i_Coffee_room_02_video_(69)",
+    "le2i_Coffee_room_02_video_(70)",
+    "le2i_Home_02_video_(31)",
+    "le2i_Home_02_video_(32)",
+    "le2i_Home_02_video_(33)",
+    "le2i_Home_02_video_(34)",
+    "le2i_Home_02_video_(36)",
+    "le2i_Home_02_video_(37)",
+    "le2i_Home_02_video_(40)",
+    "le2i_Home_02_video_(41)",
+    "le2i_Home_02_video_(42)",
+    "le2i_Home_02_video_(43)",
+    "le2i_Home_02_video_(44)",
+    "le2i_Home_02_video_(45)",
+    "le2i_Home_02_video_(47)",
+    "le2i_Home_02_video_(49)",
+    "le2i_Home_02_video_(50)",
+    "le2i_Home_02_video_(51)",
+    "le2i_Home_02_video_(52)",
+    "le2i_Home_02_video_(53)",
+    "le2i_Home_02_video_(54)",
+    "le2i_Home_02_video_(55)",
+    "le2i_Home_02_video_(57)",
+    "le2i_Home_02_video_(58)",
+    "le2i_Home_02_video_(59)",
+    "le2i_Home_02_video_(60)"
+   ],
+   "val_videos": [
+    "le2i_Coffee_room_01_video_(12)",
+    "le2i_Coffee_room_01_video_(13)",
+    "le2i_Coffee_room_01_video_(16)",
+    "le2i_Coffee_room_01_video_(17)",
+    "le2i_Coffee_room_01_video_(21)",
+    "le2i_Coffee_room_01_video_(24)",
+    "le2i_Coffee_room_01_video_(3)",
+    "le2i_Coffee_room_01_video_(30)",
+    "le2i_Coffee_room_01_video_(35)",
+    "le2i_Coffee_room_01_video_(42)",
+    "le2i_Coffee_room_02_video_(56)",
+    "le2i_Coffee_room_02_video_(57)",
+    "le2i_Coffee_room_02_video_(65)",
+    "le2i_Home_02_video_(35)",
+    "le2i_Home_02_video_(38)",
+    "le2i_Home_02_video_(39)",
+    "le2i_Home_02_video_(46)",
+    "le2i_Home_02_video_(48)",
+    "le2i_Home_02_video_(56)"
+   ],
+   "test_videos": [
+    "le2i_Home_01_video_(1)",
+    "le2i_Home_01_video_(10)",
+    "le2i_Home_01_video_(11)",
+    "le2i_Home_01_video_(12)",
+    "le2i_Home_01_video_(13)",
+    "le2i_Home_01_video_(14)",
+    "le2i_Home_01_video_(15)",
+    "le2i_Home_01_video_(16)",
+    "le2i_Home_01_video_(17)",
+    "le2i_Home_01_video_(18)",
+    "le2i_Home_01_video_(19)",
+    "le2i_Home_01_video_(2)",
+    "le2i_Home_01_video_(20)",
+    "le2i_Home_01_video_(21)",
+    "le2i_Home_01_video_(22)",
+    "le2i_Home_01_video_(23)",
+    "le2i_Home_01_video_(24)",
+    "le2i_Home_01_video_(25)",
+    "le2i_Home_01_video_(26)",
+    "le2i_Home_01_video_(27)",
+    "le2i_Home_01_video_(28)",
+    "le2i_Home_01_video_(29)",
+    "le2i_Home_01_video_(3)",
+    "le2i_Home_01_video_(30)",
+    "le2i_Home_01_video_(4)",
+    "le2i_Home_01_video_(5)",
+    "le2i_Home_01_video_(6)",
+    "le2i_Home_01_video_(7)",
+    "le2i_Home_01_video_(8)",
+    "le2i_Home_01_video_(9)"
+   ]
+  },
+  {
+   "test_scene": "Home_02",
+   "train_scenes": [
+    "Coffee_room_01",
+    "Coffee_room_02",
+    "Home_01"
+   ],
+   "train_videos": [
+    "le2i_Coffee_room_01_video_(1)",
+    "le2i_Coffee_room_01_video_(10)",
+    "le2i_Coffee_room_01_video_(11)",
+    "le2i_Coffee_room_01_video_(12)",
+    "le2i_Coffee_room_01_video_(13)",
+    "le2i_Coffee_room_01_video_(15)",
+    "le2i_Coffee_room_01_video_(16)",
+    "le2i_Coffee_room_01_video_(17)",
+    "le2i_Coffee_room_01_video_(18)",
+    "le2i_Coffee_room_01_video_(19)",
+    "le2i_Coffee_room_01_video_(2)",
+    "le2i_Coffee_room_01_video_(20)",
+    "le2i_Coffee_room_01_video_(21)",
+    "le2i_Coffee_room_01_video_(23)",
+    "le2i_Coffee_room_01_video_(24)",
+    "le2i_Coffee_room_01_video_(25)",
+    "le2i_Coffee_room_01_video_(28)",
+    "le2i_Coffee_room_01_video_(29)",
+    "le2i_Coffee_room_01_video_(30)",
+    "le2i_Coffee_room_01_video_(31)",
+    "le2i_Coffee_room_01_video_(34)",
+    "le2i_Coffee_room_01_video_(36)",
+    "le2i_Coffee_room_01_video_(37)",
+    "le2i_Coffee_room_01_video_(38)",
+    "le2i_Coffee_room_01_video_(39)",
+    "le2i_Coffee_room_01_video_(4)",
+    "le2i_Coffee_room_01_video_(40)",
+    "le2i_Coffee_room_01_video_(41)",
+    "le2i_Coffee_room_01_video_(42)",
+    "le2i_Coffee_room_01_video_(44)",
+    "le2i_Coffee_room_01_video_(45)",
+    "le2i_Coffee_room_01_video_(46)",
+    "le2i_Coffee_room_01_video_(47)",
+    "le2i_Coffee_room_01_video_(48)",
+    "le2i_Coffee_room_01_video_(5)",
+    "le2i_Coffee_room_01_video_(6)",
+    "le2i_Coffee_room_01_video_(7)",
+    "le2i_Coffee_room_01_video_(9)",
+    "le2i_Coffee_room_02_video_(49)",
+    "le2i_Coffee_room_02_video_(51)",
+    "le2i_Coffee_room_02_video_(53)",
+    "le2i_Coffee_room_02_video_(54)",
+    "le2i_Coffee_room_02_video_(55)",
+    "le2i_Coffee_room_02_video_(58)",
+    "le2i_Coffee_room_02_video_(59)",
+    "le2i_Coffee_room_02_video_(60)",
+    "le2i_Coffee_room_02_video_(61)",
+    "le2i_Coffee_room_02_video_(63)",
+    "le2i_Coffee_room_02_video_(64)",
+    "le2i_Coffee_room_02_video_(66)",
+    "le2i_Coffee_room_02_video_(68)",
+    "le2i_Coffee_room_02_video_(69)",
+    "le2i_Coffee_room_02_video_(70)",
+    "le2i_Home_01_video_(1)",
+    "le2i_Home_01_video_(10)",
+    "le2i_Home_01_video_(11)",
+    "le2i_Home_01_video_(13)",
+    "le2i_Home_01_video_(16)",
+    "le2i_Home_01_video_(17)",
+    "le2i_Home_01_video_(18)",
+    "le2i_Home_01_video_(19)",
+    "le2i_Home_01_video_(20)",
+    "le2i_Home_01_video_(21)",
+    "le2i_Home_01_video_(22)",
+    "le2i_Home_01_video_(23)",
+    "le2i_Home_01_video_(24)",
+    "le2i_Home_01_video_(25)",
+    "le2i_Home_01_video_(26)",
+    "le2i_Home_01_video_(28)",
+    "le2i_Home_01_video_(3)",
+    "le2i_Home_01_video_(30)",
+    "le2i_Home_01_video_(4)",
+    "le2i_Home_01_video_(5)",
+    "le2i_Home_01_video_(6)",
+    "le2i_Home_01_video_(7)",
+    "le2i_Home_01_video_(8)",
+    "le2i_Home_01_video_(9)"
+   ],
+   "val_videos": [
+    "le2i_Coffee_room_01_video_(14)",
+    "le2i_Coffee_room_01_video_(22)",
+    "le2i_Coffee_room_01_video_(27)",
+    "le2i_Coffee_room_01_video_(3)",
+    "le2i_Coffee_room_01_video_(32)",
+    "le2i_Coffee_room_01_video_(33)",
+    "le2i_Coffee_room_01_video_(35)",
+    "le2i_Coffee_room_01_video_(43)",
+    "le2i_Coffee_room_01_video_(8)",
+    "le2i_Coffee_room_02_video_(56)",
+    "le2i_Coffee_room_02_video_(57)",
+    "le2i_Coffee_room_02_video_(62)",
+    "le2i_Coffee_room_02_video_(65)",
+    "le2i_Coffee_room_02_video_(67)",
+    "le2i_Home_01_video_(12)",
+    "le2i_Home_01_video_(14)",
+    "le2i_Home_01_video_(15)",
+    "le2i_Home_01_video_(2)",
+    "le2i_Home_01_video_(27)",
+    "le2i_Home_01_video_(29)"
+   ],
+   "test_videos": [
+    "le2i_Home_02_video_(31)",
+    "le2i_Home_02_video_(32)",
+    "le2i_Home_02_video_(33)",
+    "le2i_Home_02_video_(34)",
+    "le2i_Home_02_video_(35)",
+    "le2i_Home_02_video_(36)",
+    "le2i_Home_02_video_(37)",
+    "le2i_Home_02_video_(38)",
+    "le2i_Home_02_video_(39)",
+    "le2i_Home_02_video_(40)",
+    "le2i_Home_02_video_(41)",
+    "le2i_Home_02_video_(42)",
+    "le2i_Home_02_video_(43)",
+    "le2i_Home_02_video_(44)",
+    "le2i_Home_02_video_(45)",
+    "le2i_Home_02_video_(46)",
+    "le2i_Home_02_video_(47)",
+    "le2i_Home_02_video_(48)",
+    "le2i_Home_02_video_(49)",
+    "le2i_Home_02_video_(50)",
+    "le2i_Home_02_video_(51)",
+    "le2i_Home_02_video_(52)",
+    "le2i_Home_02_video_(53)",
+    "le2i_Home_02_video_(54)",
+    "le2i_Home_02_video_(55)",
+    "le2i_Home_02_video_(56)",
+    "le2i_Home_02_video_(57)",
+    "le2i_Home_02_video_(58)",
+    "le2i_Home_02_video_(59)",
+    "le2i_Home_02_video_(60)"
+   ]
+  }
+ ]
+}

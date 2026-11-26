@@ -10,21 +10,23 @@ Chaîne : load_keypoints -> mask_visibility -> ffill_causal -> torso_points / fr
 (load_clean enchaîne les trois premières étapes).
 """
 import warnings
+from collections import deque
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 import yaml
-
-# ----------------------------------------------------------------------------
-# Constantes et configuration
-# ----------------------------------------------------------------------------
 NOSE = 0
 SH = [11, 12]   # épaules gauche / droite
 HP = [23, 24]   # hanches gauche / droite
 
 # L'ORDRE COMPTE : un décalage casse le modèle sans message d'erreur.
 FEATURE_NAMES = ["trunk_angle", "head_hip", "hip_y", "bbox_ratio"]
+
+# Les 7 colonnes d'une fenêtre (30, 7), dans cet ordre : 4 indicateurs par image + 3 vitesses.
+# SOURCE UNIQUE de l'ordre : build_windows.py, l'entraînement et l'agent l'importent d'ici.
+ALL_FEATURES = FEATURE_NAMES + ["d_trunk_angle", "d_head_hip", "d_hip_y"]
+N_FEATURES = len(ALL_FEATURES)   # 7
 
 
 def load_config(path=None):
@@ -36,9 +38,9 @@ def load_config(path=None):
 CFG = load_config()
 
 
-# ----------------------------------------------------------------------------
+
 # 1. Chargement et nettoyage
-# ----------------------------------------------------------------------------
+
 def load_keypoints(path, width, height):
     """Charge un .npy (T, 33, 4) -> positions en pixels (T, 33, 2) et visibilité (T, 33)."""
     a = np.load(path).astype(np.float32)
@@ -79,9 +81,8 @@ def load_clean(path, width, height, k=None, idx=None, work_fps=None):
         k = round(CFG["k_gap_s"] * work_fps)
     return ffill_causal(xy, k)
 
-# ----------------------------------------------------------------------------
+
 # 2. Tronc et usabilité
-# ----------------------------------------------------------------------------
 def torso_points(xy):
     """
     xy : positions déjà nettoyées (T, 33, 2).
@@ -109,9 +110,8 @@ def longest_gap(missing):
     return best
 
 
-# ----------------------------------------------------------------------------
+# 
 # 3. Indicateurs par image (brique 2)
-# ----------------------------------------------------------------------------
 def trunk_angle(xy):
     """
     Angle du tronc par rapport à la verticale, en degrés : 0 = debout, 90 = couché.
@@ -170,3 +170,54 @@ def temporal_features(F, fps, smooth_s, lag_s):
         s = smooth_causal(F[name].to_numpy(), fps, smooth_s)
         out["d_" + name] = speed(s, fps, lag_s)
     return pd.DataFrame(out, index=F.index)
+
+
+# 4. Pipeline complet : hors ligne (vidéo entière) et en direct (image par image)
+def compute_features(xy, img_h, fps=None):
+   
+    fps = CFG["target_fps"] if fps is None else fps
+    F = frame_features(xy, img_h)
+    T = temporal_features(F, fps, CFG["smooth_s"], CFG["speed_lag_s"])
+    return pd.concat([F, T], axis=1)[ALL_FEATURES]
+
+
+class StreamingFeatures:
+    """
+    Calcul des 7 indicateurs image par image, pour l'Agent Vision.
+
+    Garantie anti train/serve skew : on rejoue les MÊMES fonctions que hors ligne
+    (mask_visibility, ffill_causal, compute_features) sur un petit tampon des dernières images.
+
+    À appeler UNE FOIS PAR IMAGE À LA CADENCE CIBLE (target_fps) : si la webcam filme plus vite,
+    l'agent doit d'abord sous-échantillonner, comme le fait load_clean(idx=...).
+    """
+
+    def __init__(self, img_h, fps=None):
+        self.img_h = img_h
+        self.fps = CFG["target_fps"] if fps is None else fps
+        self.k = round(CFG["k_gap_s"] * self.fps)                 # même arrondi que load_clean
+        self.n = max(1, round(CFG["smooth_s"] * self.fps))        # même arrondi que smooth_causal
+        self.lag = max(1, round(CFG["speed_lag_s"] * self.fps))   # même arrondi que speed
+        self.window_len = CFG["window"]
+        self._buf = deque(maxlen=self.k + self.n + self.lag + 2)  # historique nécessaire + marge
+        self._rows = deque(maxlen=self.window_len)
+        self.n_seen = 0
+
+    def reset(self):
+        self._buf.clear(); self._rows.clear(); self.n_seen = 0
+
+    def update(self, xy, vis):
+        """xy : (33, 2) en pixels, vis : (33,). Renvoie les 7 indicateurs de l'image courante (float64)."""
+        xy = mask_visibility(np.asarray(xy)[None], np.asarray(vis)[None])[0]
+        self._buf.append(xy)
+        arr = ffill_causal(np.stack(self._buf), self.k)
+        row = compute_features(arr, self.img_h, self.fps).to_numpy()[-1]
+        self._rows.append(row)
+        self.n_seen += 1
+        return row
+
+    def window(self):
+        """Dernière fenêtre (window, 7), ou None tant que les vitesses ne sont pas valides."""
+        if self.n_seen < self.lag + self.window_len:
+            return None
+        return np.stack(self._rows)
