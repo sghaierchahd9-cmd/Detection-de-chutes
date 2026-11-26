@@ -16,3 +16,6 @@ smooth_s : 0.2
 speed_lag_s: 0.4
 target_fps: 15 
 k_gap_s: 0.12
+window: 30
+window_step: 5
+pos_frac: 0.5
