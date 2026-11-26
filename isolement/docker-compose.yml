@@ -1,0 +1,13 @@
+services:
+  isolement:
+    build: .
+    container_name: isolement_agent
+    restart: unless-stopped
+    env_file:
+      - ../config/common.env
+      - ../config/isolement.env
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ../certs:/certs:ro
+    ports:
+      - "8000:8000"

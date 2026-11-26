@@ -1,0 +1,104 @@
+name: projet-rizou
+
+topology:
+  nodes:
+    # Le Switch central (Pont Linux avec filtrage VLAN)
+    switch:
+      kind: linux
+      image: alpine:latest
+      exec:
+        - apk add --no-cache iproute2
+        - ip link add br0 type bridge vlan_filtering 1
+        - ip link set br0 up
+        - ip link set eth1 master br0
+        - ip link set eth2 master br0
+        - ip link set eth3 master br0
+        - ip link set eth4 master br0
+        - ip link set eth5 master br0
+        - ip link set eth1 up
+        - ip link set eth2 up
+        - ip link set eth3 up
+        - ip link set eth4 up
+        - ip link set eth5 up
+        - bridge vlan del dev eth1 vid 1
+        - bridge vlan del dev eth2 vid 1
+        - bridge vlan del dev eth3 vid 1
+        - bridge vlan del dev eth4 vid 1
+        - bridge vlan del dev eth5 vid 1
+        - bridge vlan add dev eth1 vid 20 pvid untagged
+        - bridge vlan add dev eth2 vid 30 pvid untagged
+        - bridge vlan add dev eth3 vid 40 pvid untagged
+        - bridge vlan add dev eth4 vid 99 pvid untagged
+        - bridge vlan add dev eth5 vid 20
+        - bridge vlan add dev eth5 vid 30
+        - bridge vlan add dev eth5 vid 40
+        - bridge vlan add dev eth5 vid 99
+
+    # 1. La Passerelle Edge (VLAN 20)
+    gateway:
+      kind: linux
+      image: alpine:latest
+      exec:
+        - ip addr add 10.10.20.10/24 dev eth1
+        - ip route add 10.10.0.0/16 via 10.10.20.1
+
+    # 2. Le Pare-feu (Routage inter-VLAN + Politique Refus par défaut + Suricata IDS)
+    firewall:
+      kind: linux
+      image: alpine:latest
+      binds:
+        - ./local.rules:/etc/suricata/rules/local.rules:ro
+        - ./suricata-logs:/var/log/suricata
+      exec:
+        - apk add --no-cache iproute2 iptables suricata
+        - ip link add link eth1 name eth1.20 type vlan id 20
+        - ip link add link eth1 name eth1.30 type vlan id 30
+        - ip link add link eth1 name eth1.40 type vlan id 40
+        - ip link add link eth1 name eth1.99 type vlan id 99
+        - ip link set eth1.20 up
+        - ip link set eth1.30 up
+        - ip link set eth1.40 up
+        - ip link set eth1.99 up
+        - ip addr add 10.10.20.1/24 dev eth1.20
+        - ip addr add 10.10.30.1/24 dev eth1.30
+        - ip addr add 10.10.40.1/24 dev eth1.40
+        - ip addr add 10.10.99.1/24 dev eth1.99
+        - sysctl -w net.ipv4.ip_forward=1
+        - iptables -P FORWARD DROP
+        - iptables -A FORWARD -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT
+        - iptables -A FORWARD -s 10.10.20.10 -d 10.10.30.0/24 -p udp --dport 51820 -j ACCEPT
+        - iptables -A FORWARD -s 10.10.20.10 -d 10.10.30.0/24 -p tcp --dport 8883 -j ACCEPT
+        - iptables -A FORWARD -s 10.10.40.10 -d 10.10.30.0/24 -j ACCEPT
+        - 'iptables -A FORWARD -m limit --limit 10/min -j LOG --log-prefix "FW-DROP: " --log-level 4'
+        - suricata -i eth1 -S /etc/suricata/rules/local.rules -D
+
+    # 3. Les Serveurs (VLAN 30)
+    servers:
+      kind: linux
+      image: alpine:latest
+      exec:
+        - ip addr add 10.10.30.10/24 dev eth1
+        - ip route add 10.10.0.0/16 via 10.10.30.1
+
+    # 4. Le PC d'Administration (VLAN 40)
+    admin-pc:
+      kind: linux
+      image: alpine:latest
+      exec:
+        - ip addr add 10.10.40.10/24 dev eth1
+        - ip route add 10.10.0.0/16 via 10.10.40.1
+
+    # 5. La Zone Quarantaine (VLAN 99)
+    quarantine:
+      kind: linux
+      image: alpine:latest
+      exec:
+        - ip addr add 10.10.99.10/24 dev eth1
+        - ip route add 10.10.0.0/16 via 10.10.99.1
+
+  links:
+    - endpoints: ["switch:eth1", "gateway:eth1"]     # VLAN 20
+    - endpoints: ["switch:eth2", "servers:eth1"]     # VLAN 30
+    - endpoints: ["switch:eth3", "admin-pc:eth1"]    # VLAN 40
+    - endpoints: ["switch:eth4", "quarantine:eth1"]  # VLAN 99
+    - endpoints: ["switch:eth5", "firewall:eth1"]    # Trunk
