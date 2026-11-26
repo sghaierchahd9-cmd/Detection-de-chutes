@@ -7,7 +7,7 @@ WARMUP = int(cfg["speed_lag_s"]*cfg["target_fps"])
 Xs, ys, vids, scenes, starts, nans = [], [], [], [], [], []
 no_pos = []
 
-for f in sorted(glob.glob("features15/*.npz")):
+for f in sorted(glob.glob("featuresUR15/*.npz")):
     d = np.load(f, allow_pickle=True)
     X, y = d["X"], d["y"]
     vid, scene = str(d["vid"]), str(d["scene"])
@@ -28,7 +28,7 @@ for f in sorted(glob.glob("features15/*.npz")):
     if fall_len > 0 and n_pos == 0:
         no_pos.append(vid)
 
-np.savez("windows.npz", X=np.array(Xs, dtype=np.float32), y=np.array(ys),
+np.savez("windowsUR.npz", X=np.array(Xs, dtype=np.float32), y=np.array(ys),
          vid=np.array(vids), scene=np.array(scenes),
          start=np.array(starts), nan_frac=np.array(nans))
 

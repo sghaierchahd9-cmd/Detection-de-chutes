@@ -7,9 +7,12 @@ def resample_indices(T, fps, target_fps):
     return np.clip(idx, 0, T - 1)
 
 def frame_labels(r, T, idx):
-    """Étiquette 0/1 par image à la cadence cible (r = ligne de metadata.csv)."""
+    if str(r.dataset).lower() == "urfall":
+        value = 1 if str(r.label).lower() == "fall" else 0
+        return np.full(len(idx), value, dtype=int)
+
     lab = np.zeros(T, dtype=int)
     if r.label == "fall":
         e = min(int(r.fall_end), T - 1)
-        lab[int(r.fall_start): e + 1] = 1
+        lab[int(r.fall_start):e + 1] = 1
     return lab[idx]

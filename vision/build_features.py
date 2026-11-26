@@ -11,7 +11,7 @@ DATA = Path("fall_keypoints")        # dossier des .npy
 MD_PATH = Path("fall_keypoints/metadata.csv")                 # chemin de metadata.csv
 # -----------------------------------------------------------------
 
-OUT = Path("features15")
+OUT = Path("featuresUR15")
 OUT.mkdir(exist_ok=True)
 
 FPS = CFG["target_fps"]
@@ -19,8 +19,8 @@ SMOOTH_S = CFG.get("smooth_s", 0.2)
 LAG_S = CFG.get("speed_lag_s", 0.4)
 
 md = pd.read_csv(MD_PATH)
-md = md[(md.dataset.str.lower() == "le2i") & md.kp_file.notna()]
-print(f"{len(md)} vidéos Le2i à traiter | fps cible = {FPS} | smooth_s = {SMOOTH_S} | lag_s = {LAG_S}")
+md = md[(md.dataset.str.lower() == "urfall") & md.kp_file.notna()]
+print(f"{len(md)} vidéos UR à traiter | fps cible = {FPS} | smooth_s = {SMOOTH_S} | lag_s = {LAG_S}")
 
 n_ok, echecs = 0, []
 for r in md.itertuples():

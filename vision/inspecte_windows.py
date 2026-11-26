@@ -1,5 +1,5 @@
 import numpy as np
-d = np.load("windows.npz")
+d = np.load("windowsUR.npz")
 y, nf, scene = d["y"], d["nan_frac"], d["scene"]
 
 for lab, name in [(1, "positives"), (0, "négatives"), (-1, "ambiguës")]:

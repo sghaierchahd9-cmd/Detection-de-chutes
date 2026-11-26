@@ -12,10 +12,13 @@ usability_min: 0.8              # segment "problématique" si < 80 % d'images ut
 k_gap: 3
 
 fps_default: 25 
-smooth_s : 0.2 
+smooth_s : 0.1
 speed_lag_s: 0.4
 target_fps: 15 
 k_gap_s: 0.12
 window: 30
 window_step: 5
 pos_frac: 0.5
+S1 : 50
+S2 : -0.5
+S3 : 50
