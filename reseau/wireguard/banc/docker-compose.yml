@@ -1,0 +1,28 @@
+# Banc d'essai P5 (travail SEUL, tâches 1 à 3) : deux conteneurs reliés par un réseau Docker.
+#   banc-edge (172.31.0.10) ═══ tunnel WireGuard 10.10.100.1 <-> .2 ═══ banc-srv (172.31.0.20)
+# Prérequis : bash ../scripts/generer_cles.sh banc
+#   docker compose up -d --build        docker compose down
+x-banc: &banc
+  image: gl3/reseau-node:1.0
+  build: ../../images/node
+  cap_add: [NET_ADMIN]
+  volumes:
+    - ../:/gl3/wireguard:ro
+  environment: { WG_MODE: banc, GL3_DIR: /gl3 }
+
+services:
+  banc-edge:
+    <<: *banc
+    container_name: banc-edge
+    command: bash /gl3/wireguard/banc/start-banc.sh edge
+    networks: { banc_p5: { ipv4_address: 172.31.0.10 } }
+  banc-srv:
+    <<: *banc
+    container_name: banc-srv
+    command: bash /gl3/wireguard/banc/start-banc.sh wgsrv
+    networks: { banc_p5: { ipv4_address: 172.31.0.20 } }
+
+networks:
+  banc_p5:
+    name: banc_p5
+    ipam: { config: [ { subnet: 172.31.0.0/24 } ] }

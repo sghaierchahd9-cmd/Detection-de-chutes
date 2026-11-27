@@ -1,0 +1,23 @@
+#!/usr/sbin/nft -f
+# Filtre du serveur WireGuard (P5) : moindre privilège à la sortie du tunnel.
+table inet wgsrv
+delete table inet wgsrv
+table inet wgsrv {
+    chain input {
+        type filter hook input priority filter; policy drop;
+        iif "lo" accept
+        ct state established,related accept
+        udp dport 51820 accept                       # le tunnel lui-même
+        icmp type echo-request accept                # ping (tests)
+        tcp dport 22 ip saddr 10.10.40.10 accept     # admin
+        meta l4proto { tcp, udp } th dport 5201 accept   # iperf3 (tests P5 ; le pare-feu filtre déjà)
+        counter drop
+    }
+    chain forward {
+        type filter hook forward priority filter; policy drop;
+        ct state established,related accept
+        # passerelle -> VIP du broker : MQTT TLS (8883). 1883 = dev, à retirer quand P7 coupe 1883
+        iifname "wg0" ip saddr 10.10.100.1 ip daddr 10.10.30.10 tcp dport { 8883, 1883 } accept
+        counter drop
+    }
+}

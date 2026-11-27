@@ -1,0 +1,18 @@
+{
+  "_lisez_moi": "Registre des équipements isolables. La caméra est analogique (pas d'IP) : isoler 'cam_ch12' revient à isoler la passerelle de la chambre 12, qui porte son flux.",
+  "equipements": {
+    "passerelle_ch12": { "ip": "10.10.20.10", "port_switch": "eth2", "vlan": 20 },
+    "cam_ch12":        { "ip": "10.10.20.10", "port_switch": "eth2", "vlan": 20 },
+    "vision_ch12":     { "ip": "10.10.20.10", "port_switch": "eth2", "vlan": 20 },
+    "attaquant_labo":  { "ip": null,          "port_switch": "eth3", "vlan": 20 }
+  },
+  "ip_protegees": [
+    "10.10.20.1", "10.10.30.1", "10.10.40.1", "10.10.99.1",
+    "10.10.30.2",
+    "10.10.30.10", "10.10.30.11", "10.10.30.12", "10.10.30.13", "10.10.30.14",
+    "10.10.30.20", "10.10.30.21",
+    "10.10.30.31", "10.10.30.32", "10.10.30.33", "10.10.30.34",
+    "10.10.30.40",
+    "10.10.40.10"
+  ]
+}

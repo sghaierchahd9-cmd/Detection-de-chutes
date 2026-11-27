@@ -1,0 +1,10 @@
+# Secrets et fichiers générés : NE PAS COMMITER
+wireguard/cles/
+wireguard/generated/
+haproxy/certs/
+containerlab/clab-gl3/
+containerlab/.gl3.clab.yml.bak
+containerlab/logs/suricata/*
+!containerlab/logs/suricata/.gitkeep
+containerlab/captures/*.pcap
+__pycache__/
