@@ -1,0 +1,3 @@
+type,equipement,t_debut,t_fin,parametres
+flood_messages,vision_ch12,1795796828.910,1795796848.910,rythme=50.0/s
+canal_interdit,vision_ch12,1795799682.502,1795799702.504,rythme=2/s;topics=5
