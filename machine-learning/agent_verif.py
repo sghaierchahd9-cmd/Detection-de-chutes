@@ -51,7 +51,7 @@ TZ = ZoneInfo(os.getenv("TZ_LOCAL", "Africa/Tunis"))
 FEATURES = ["confiance", "duree_sol_s", "vitesse_descente",
             "mouvement_apres_chute", "heure"]
 MODEL_PATH = os.getenv("MODEL_PATH", "filtre.joblib")
-SEUIL_PROBA = float(os.getenv("SEUIL_PROBA", "0.5"))  # à baisser pour favoriser le rappel
+SEUIL_PROBA = float(os.getenv("SEUIL_PROBA", "0.35"))  # à baisser pour favoriser le rappel
 
 try:
     MODEL = joblib.load(MODEL_PATH)
