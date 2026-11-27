@@ -20,7 +20,7 @@ from zoneinfo import ZoneInfo
 import joblib
 import pandas as pd
 
-# --- import du squelette (dossier frère : ../Agent_skeleton/base_agent.py) ---
+
 SKELETON_DIR = os.getenv(
     "AGENT_SKELETON_DIR",
     os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "Agent_skeleton"),
@@ -263,4 +263,4 @@ class VerifAgent(BaseAgent):
 
 
 if __name__ == "__main__":
-    VerifAgent().run()
+    VerifAgent("verif").run()
