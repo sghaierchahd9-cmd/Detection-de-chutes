@@ -96,6 +96,17 @@ def check(a, w, h, idx=None, fps=None):
     print(f"OK : {len(frames)} images, {ft.N_FEATURES} colonnes, écart max {err:.2g}, "
           f"NaN : {np.isnan(X_off).mean():.1%} des valeurs")
 
+def test_subsampler():
+    from prepare import resample_indices
+    for fps in (25, 30, 60, 24):
+        T = 500
+        off = [int(i) for i in resample_indices(T, fps, CFG["target_fps"])]
+        sub = ft.FrameSubsampler(fps)
+        on = [n for n in range(T) if sub.keep()]
+        assert on[:len(off)] == off, f"{fps} fps : sélections différentes"
+        assert len(on) - len(off) in (0, 1), f"{fps} fps : {len(off)} vs {len(on)} images"
+    print("OK : FrameSubsampler == resample_indices (à l'image de queue près)")
+
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
@@ -110,6 +121,7 @@ if __name__ == "__main__":
         for seed in range(3):
             print(f"synthétique, graine {seed} :", end=" ")
             check(make_synthetic(seed=seed), 640, 480)
+            test_subsampler()
     else:
         a = np.load(args.npy)
         if args.fps:
