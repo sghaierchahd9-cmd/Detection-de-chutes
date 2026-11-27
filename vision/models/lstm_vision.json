@@ -1,0 +1,9 @@
+{
+  "F": 7,
+  "T": 30,
+  "hidden": 32,
+  "threshold": 0.8056700825691223,
+  "add_missing_flag": false,
+  "smooth_s": 0.1,
+  "n_epochs": 19
+}
