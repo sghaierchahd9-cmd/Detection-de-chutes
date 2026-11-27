@@ -11,6 +11,7 @@ import torch
 import torch.nn as nn
 
 from data_utils import Standardizer
+from features import ALL_FEATURES, N_FEATURES
 
 
 class LSTMDetector(nn.Module):
@@ -30,6 +31,10 @@ class LSTMModel:
     def __init__(self, model_dir="models"):
         d = Path(model_dir)
         self.cfg = json.loads((d / "lstm_vision.json").read_text(encoding="utf-8"))
+        if self.cfg["features"] != ALL_FEATURES:
+            raise ValueError(
+                   f"Modèle entraîné avec {self.cfg['features']}, "
+                   f"features.py fournit {ALL_FEATURES} : réentraîner ou corriger.")
         self.std = Standardizer.load(d / "standardizer.json")
         self.threshold = self.cfg["threshold"]
         self.net = LSTMDetector(self.cfg["F"], self.cfg["hidden"])
@@ -38,7 +43,8 @@ class LSTMModel:
 
     def predict(self, window):
         w = np.asarray(window, dtype=np.float64)
-        assert w.shape == (self.cfg["T"], 7), f"fenêtre attendue (T, 7), reçu {w.shape}"
+
+        assert w.shape == (self.cfg["T"],  N_FEATURES), f"fenêtre attendue (T, {N_FEATURES}), reçu {w.shape}"
         z = self.std.transform(w, add_missing_flag=self.cfg["add_missing_flag"])[None]  # NaN -> 0 ici aussi
         with torch.no_grad():
             return float(torch.sigmoid(self.net(torch.from_numpy(z)))[0])
