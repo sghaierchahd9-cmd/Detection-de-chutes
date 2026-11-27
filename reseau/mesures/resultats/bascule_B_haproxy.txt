@@ -1,0 +1,11 @@
+Envoi de 400 messages (10.0/s) vers 10.10.30.10:1883
+
+================ RÉSULTAT ================
+messages envoyés      : 202
+messages reçus        : 202
+PERDUS                : 0 
+doublons (QoS 1)      : 0
+latence médiane       : 7.1 ms
+latence max           : 37818.5 ms (message pendant la panne)
+reprise publieur      : 37.81 s (coupé à t=34.7s)
+reprise abonné        : 37.81 s (coupé à t=34.7s)
