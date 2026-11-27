@@ -14,6 +14,7 @@ lancer simulateur :
 import argparse #to create command lines
 import json
 import csv
+import os
 import random
 import sys
 import time
@@ -121,9 +122,12 @@ def main():
 
     rng = random.Random(args.seed)
     if args.csv:
-        with open(args.csv, "w", newline="", encoding="utf-8") as f:
+        existe = os.path.exists(args.csv) and os.path.getsize(args.csv) > 0
+        mode = "a" if args.ajouter else "w"
+        with open(args.csv, mode, newline="", encoding="utf-8") as f:
             w = csv.writer(f)
-            w.writerow(COLONNES_CSV)
+            if not (args.ajouter and existe):   # en-tête seulement si le fichier est nouveau/vide
+                w.writerow(COLONNES_CSV)
             for _ in range(args.n):
                 vraie = rng.random() < args.ratio_vraies
                 t = tirer_horodatage(rng, vraie, args.jours)
