@@ -1,0 +1,6 @@
+# A ajouter uniquement pour EXECUTEUR=docker dans le labo containerlab.
+# Le compose de base garde le socket Docker absent en mode dryrun.
+services:
+  isolement:
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock

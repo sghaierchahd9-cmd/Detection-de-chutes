@@ -1,0 +1,35 @@
+services:
+  comm:
+    build:
+      context: ..
+      dockerfile: comm/Dockerfile
+    image: gl3/comm:1.0
+    container_name: gl3-comm
+    env_file:
+      - ../config/common.env
+    environment:
+      AGENT_NAME: comm
+      MQTT_PORT: "8883"
+      TLS_CA: /certs/ca.crt
+      TLS_CERT: /certs/comm.crt
+      TLS_KEY: /certs/comm.key
+      DASHBOARD_HOST: 0.0.0.0
+      DASHBOARD_PORT: "8080"
+      COMM_DB_PATH: /data/comm.sqlite
+    volumes:
+      - comm-data:/data
+      - ../certs/ca.crt:/certs/ca.crt:ro
+      - ../certs/comm.crt:/certs/comm.crt:ro
+      - ../certs/comm.key:/certs/comm.key:ro
+    ports:
+      - "127.0.0.1:8080:8080"
+    networks: [gl3_net]
+    restart: unless-stopped
+
+networks:
+  gl3_net:
+    external: true
+    name: gl3_net
+
+volumes:
+  comm-data:

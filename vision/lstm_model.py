@@ -4,6 +4,7 @@ Importé à la fois par train.py (entraînement) et par vision_agent.py (product
 pour qu'il n'y ait qu'UNE définition du réseau (même logique que features.py).
 """
 import json
+import os
 from pathlib import Path
 
 import numpy as np
@@ -37,8 +38,15 @@ class LSTMModel:
                    f"features.py fournit {ALL_FEATURES} : réentraîner ou corriger.")
         self.std = Standardizer.load(d / "standardizer.json")
         self.threshold = self.cfg["threshold"]
+        requested_device = os.getenv("TORCH_DEVICE", "auto").lower()
+        if requested_device == "auto":
+            requested_device = "cuda" if torch.cuda.is_available() else "cpu"
+        if requested_device.startswith("cuda") and not torch.cuda.is_available():
+            raise RuntimeError("TORCH_DEVICE=cuda demandé, mais aucun GPU CUDA n'est accessible")
+        self.device = torch.device(requested_device)
         self.net = LSTMDetector(self.cfg["F"], self.cfg["hidden"])
         self.net.load_state_dict(torch.load(d / "lstm_vision.pt", map_location="cpu"))
+        self.net.to(self.device)
         self.net.eval()
 
     def predict(self, window):
@@ -47,4 +55,4 @@ class LSTMModel:
         assert w.shape == (self.cfg["T"],  N_FEATURES), f"fenêtre attendue (T, {N_FEATURES}), reçu {w.shape}"
         z = self.std.transform(w, add_missing_flag=self.cfg["add_missing_flag"])[None]  # NaN -> 0 ici aussi
         with torch.no_grad():
-            return float(torch.sigmoid(self.net(torch.from_numpy(z)))[0])
+            return float(torch.sigmoid(self.net(torch.from_numpy(z).to(self.device)))[0])

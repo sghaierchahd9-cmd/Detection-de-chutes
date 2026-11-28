@@ -1,0 +1,9 @@
+Test de priorité du Sat Nov 28 16:05:46 CET 2026 — liaison bridée à 10 Mbit/s, congestion iperf3 30 Mbit/s
+sansprio               ping tunnel : moyen   76.573 ms | max  101.856 ms | perte 0 %
+on                     ping tunnel : moyen    0.734 ms | max    1.381 ms | perte 0 %
+
+Compteurs des classes (1:10 = urgent DSCP EF, 1:20 = reste) :
+  class htb 1:10 parent 1:1 leaf 10: prio 0 rate 2Mbit ceil 10Mbit burst 1600b cburst 1600b 
+   Sent 6874 bytes 41 pkt (dropped 0, overlimits 0 requeues 0) 
+  class htb 1:20 parent 1:1 leaf 20: prio 1 rate 8Mbit ceil 10Mbit burst 1600b cburst 1600b 
+   Sent 17605549 bytes 1872 pkt (dropped 0, overlimits 1855 requeues 0) 

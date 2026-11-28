@@ -66,7 +66,9 @@ predict(fenetre)  ->  confiance entre 0 et 1
 Baseline : S1 = 50, S2 = −0,5, S3 = 50.
 
 ## 9. Message MQTT et topics
-**À compléter avec P6 (contrat d'équipe)** : noms de topics, format JSON, QoS 1. Champs prévus côté Vision : confiance, durée au sol, vitesse de descente, mouvement après chute.
+Le topic et le format d'équipe sont définis dans `../CONTRAT_MQTT.md` : `site/{chambre}/chute`, QoS 1, JSON UTF-8. L'agent prend son identité depuis `AGENT_NAME=vision_chNN`; `CHAMBRE=NN` peut aussi être défini explicitement et doit correspondre au nom de l'agent. Par défaut, les deux désignent la chambre 12 (`vision_ch12`).
+
+Le message contient les champs communs `version`, `id`, `source` et `horodatage`, puis `chambre` et `confiance`. `vitesse_descente`, calculée comme le maximum de `d_hip_y` sur la fenêtre de décision (hauteur d'image normalisée par seconde), est envoyée si elle est disponible. `duree_sol_s` et `mouvement_apres_chute` sont omis pour l'instant : leur définition dans `event_features.py` nécessite des images postérieures à la décision. Ils ne doivent pas être remplacés par des valeurs inventées; le contrat MQTT autorise l'absence d'un champ optionnel.
 
 ## 10. Validation
 - [ ] `k_gap_s` = 0,12 s

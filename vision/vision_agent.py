@@ -1,6 +1,7 @@
 """Agent Vision : webcam/video -> MediaPipe Pose -> features -> LSTM -> MQTT."""
 
 import os
+import re
 import sys
 import threading
 import time
@@ -18,15 +19,31 @@ from base_agent import BaseAgent
 from features import StreamingFeatures, FrameSubsampler
 from lstm_model import LSTMModel
 from sqlite_queue import OfflineQueue
+from event_features import event_features
 
 class VisionAgent(BaseAgent):
     def __init__(self, model):
-        super().__init__()                # AGENT_NAME vient de l'environnement
+        configured_name = os.getenv("AGENT_NAME")
+        configured_room = os.getenv("CHAMBRE")
+        if configured_room is None and configured_name:
+            match = re.fullmatch(r"vision_ch([0-9]{2,})", configured_name)
+            if not match:
+                raise ValueError("AGENT_NAME doit suivre le format vision_chNN")
+            configured_room = match.group(1)
+        room_number = configured_room or "12"  # chambre utilisée par le dépôt et ses ACL
+        if not re.fullmatch(r"[0-9]{2,}", room_number):
+            raise ValueError("CHAMBRE doit contenir au moins deux chiffres, ex. 12")
+        agent_name = configured_name or f"vision_ch{room_number}"
+        if agent_name != f"vision_ch{room_number}":
+            raise ValueError("AGENT_NAME doit correspondre à CHAMBRE (ex. vision_ch12 / 12)")
+
+        super().__init__(agent_name)
+        self.chambre = f"chambre{room_number}"
         self.model = model
         self.threshold = float(os.getenv("THRESHOLD", str(model.threshold)))
         self.cooldown = float(os.getenv("COOLDOWN_S", "10"))   # délai de repos
         self.step = float(os.getenv("WINDOW_STEP_S", "1"))
-        self.topic_alerte = os.getenv("TOPIC_ALERTE", "alertes/chute")  # À CONFIRMER
+        self.topic_alerte = f"site/{self.chambre}/chute"
         self.queue = OfflineQueue(os.getenv("QUEUE_PATH", "queue.db"))
         self._last_alert = float("-inf")
         self._flush_lock = threading.Lock()
@@ -35,6 +52,8 @@ class VisionAgent(BaseAgent):
         self.features = None
         self.subsampler = None
         self.video_source = os.getenv("VIDEO_SOURCE")
+        self._video_file = False
+        self._frame_interval = 0.0
         self.camera_index = int(os.getenv("CAMERA_INDEX", "0"))
         self.camera_fps = float(os.getenv("CAMERA_FPS", "30"))
 
@@ -46,6 +65,9 @@ class VisionAgent(BaseAgent):
 
         native_fps = float(self.capture.get(cv2.CAP_PROP_FPS) or 0)
         cam_fps = native_fps if native_fps >= 15 else max(self.camera_fps, 15)
+        self._video_file = bool(self.video_source and Path(self.video_source).is_file())
+        source_fps = native_fps if native_fps > 0 else cam_fps
+        self._frame_interval = 1.0 / source_fps if self._video_file else 0.0
         width = int(self.capture.get(cv2.CAP_PROP_FRAME_WIDTH))
         height = int(self.capture.get(cv2.CAP_PROP_FRAME_HEIGHT))
         if width <= 0 or height <= 0:
@@ -64,6 +86,7 @@ class VisionAgent(BaseAgent):
             "source=%s cadre=%dx%d fps_native=%.1f fps_cible=%d",
             source, width, height, native_fps, self.features.fps,
         )
+        self.log.info("device_inference=%s", self.model.device)
 
     # --- file hors ligne -------------------------------------------------
     def on_offline_publish(self, topic, msg, qos):
@@ -98,17 +121,25 @@ class VisionAgent(BaseAgent):
         if self.capture is None or not self.capture.isOpened():
             return None
 
+        frame_started = time.monotonic()
         ok, frame = self.capture.read()
         if not ok:
-            if self.video_source:
-                self.log.info("fin de la source vidéo")
+            if self._video_file and self.capture.set(cv2.CAP_PROP_POS_FRAMES, 0):
+                self.features.reset()
+                self.subsampler.reset()
+                self.log.info("fin de la vidéo, reprise depuis le début")
+                self._pace_video_frame(frame_started)
+            elif self.video_source:
+                self.log.warning("source vidéo terminée ou interrompue")
                 self.capture.release()
+                self._stop.set()
             else:
                 self.log.warning("aucune nouvelle image disponible")
                 time.sleep(self.step)
             return None
 
         if not self.subsampler.keep():
+            self._pace_video_frame(frame_started)
             return None
 
         height, width = frame.shape[:2]
@@ -119,7 +150,9 @@ class VisionAgent(BaseAgent):
                 np.full((33, 2), np.nan, dtype=np.float32),
                 np.zeros(33, dtype=np.float32),
             )
-            return self.features.window()
+            window = self.features.window()
+            self._pace_video_frame(frame_started)
+            return window
 
         xy = []
         vis = []
@@ -129,7 +162,15 @@ class VisionAgent(BaseAgent):
 
         self.features.update(np.asarray(xy, dtype=np.float32),
                              np.asarray(vis, dtype=np.float32))
-        return self.features.window()
+        window = self.features.window()
+        self._pace_video_frame(frame_started)
+        return window
+
+    def _pace_video_frame(self, frame_started):
+        if self._video_file:
+            remaining = self._frame_interval - (time.monotonic() - frame_started)
+            if remaining > 0:
+                time.sleep(remaining)
 
     def loop(self):
         while self.running:
@@ -141,9 +182,18 @@ class VisionAgent(BaseAgent):
             now = time.monotonic()
             if p >= self.threshold and now - self._last_alert >= self.cooldown:
                 self._last_alert = now
-                self.publish(self.topic_alerte,
-                             {"type": "chute_suspectee", "confiance": round(p, 3)},
-                             qos=1)
+                mesures = event_features(window, len(window) - 1, fps=self.features.fps)
+                payload = {
+                    "chambre": self.chambre,
+                    "confiance": round(p, 3),
+                }
+                # These are the event features available at decision time. Ground
+                # duration and post-fall movement require observations after this
+                # window, so they are omitted instead of sending fabricated values.
+                vitesse = mesures.get("vitesse_descente")
+                if np.isfinite(vitesse):
+                    payload["vitesse_descente"] = round(float(vitesse), 6)
+                self.publish(self.topic_alerte, payload, qos=1)
 
     def on_stop(self):
         if self.pose is not None:

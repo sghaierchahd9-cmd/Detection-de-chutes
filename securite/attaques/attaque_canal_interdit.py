@@ -25,7 +25,7 @@ from datetime import datetime, timezone
 import paho.mqtt.client as mqtt
 
 HOST = os.getenv("MQTT_HOST", "localhost")
-PORT = int(os.getenv("MQTT_PORT", "1883"))
+PORT = int(os.getenv("MQTT_PORT", "8883"))
 HOTES_AUTORISES = {"localhost", "127.0.0.1"}
 JOURNAL = "donnees/attaques.csv"
 
@@ -76,6 +76,9 @@ def main():
 
     client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2,
                          client_id=f"attaquant_{args.equipement}_canal")
+    client.tls_set(ca_certs=os.getenv("TLS_CA", "/certs/ca.crt"),
+                   certfile=os.getenv("TLS_CERT", f"/certs/{args.equipement}.crt"),
+                   keyfile=os.getenv("TLS_KEY", f"/certs/{args.equipement}.key"))
     client.connect(HOST, PORT)
     client.loop_start()
 

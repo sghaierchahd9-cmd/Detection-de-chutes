@@ -41,6 +41,7 @@ def main():
             "",
             "user comm",
             "topic write site/+/annulation",
+            "topic write site/+/notification",
             "topic write agents/comm/#",
             "topic read site/+/decision",
             "topic read securite/alerte",

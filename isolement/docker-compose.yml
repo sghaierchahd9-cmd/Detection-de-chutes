@@ -1,5 +1,6 @@
 # Agent Isolement (P4)
-#   cd isolement && docker compose up -d --build
+#   Mode dryrun : cd isolement && docker compose up -d --build
+#   Labo actif : ajouter -f docker-compose.docker.yml et configurer EXECUTEUR=docker
 # Prérequis : le réseau gl3_net existe (broker de P6, ou HA de P5 : reseau/haproxy)
 services:
   isolement:
@@ -12,9 +13,6 @@ services:
       - ../config/common.env         # partagé (P7)
       - ../config/isolement.env      # le tien (copie de isolement.env.example)
     volumes:
-      # Uniquement pour EXECUTEUR=docker (labo containerlab) : permet d'agir
-      # dans les conteneurs clab-gl3-fw et clab-gl3-sw. À retirer en production.
-      - /var/run/docker.sock:/var/run/docker.sock
       - isolement_etat:/data         # garde la liste des isolés après redémarrage
       - ../certs:/certs:ro           # certificats de P7 (mTLS)
     ports:

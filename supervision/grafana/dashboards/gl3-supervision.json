@@ -64,6 +64,26 @@
       "targets": [{"expr": "sum(gl3_technical_alerts_total)", "legendFormat": "alertes", "refId": "A"}],
       "title": "Alertes techniques émises",
       "type": "stat"
+    },
+    {
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "fieldConfig": {"defaults": {"unit": "s"}, "overrides": []},
+      "gridPos": {"h": 8, "w": 24, "x": 0, "y": 22},
+      "id": 7,
+      "options": {"legend": {"displayMode": "list", "placement": "bottom"}, "tooltip": {"mode": "single", "sort": "none"}},
+      "targets": [{"expr": "histogram_quantile(0.95, sum by (le) (rate(gl3_notification_latency_seconds_bucket[5m])))", "legendFormat": "p95", "refId": "A"}, {"expr": "histogram_quantile(0.50, sum by (le) (rate(gl3_notification_latency_seconds_bucket[5m])))", "legendFormat": "p50", "refId": "B"}],
+      "title": "Latence décision → notification soignant (p50 / p95)",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "fieldConfig": {"defaults": {"unit": "short"}, "overrides": []},
+      "gridPos": {"h": 8, "w": 24, "x": 0, "y": 30},
+      "id": 8,
+      "options": {"colorMode": "value", "graphMode": "area", "justifyMode": "auto", "orientation": "auto", "reduceOptions": {"calcs": ["lastNotNull"], "fields": "", "values": false}, "textMode": "auto"},
+      "targets": [{"expr": "sum by (action, result) (gl3_isolation_results_total)", "legendFormat": "{{action}} — {{result}}", "refId": "A"}],
+      "title": "Résultats d’isolement P4",
+      "type": "timeseries"
     }
   ],
   "refresh": "5s",

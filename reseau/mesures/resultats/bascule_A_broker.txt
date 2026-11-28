@@ -1,13 +1,13 @@
-Envoi de 400 messages (10.0/s) vers 10.10.30.10:1883
+Envoi de 400 messages (10.0/s) vers 10.10.30.10:8883
 
 ================ RÉSULTAT ================
-messages envoyés      : 397
-messages reçus        : 397
+messages envoyés      : 400
+messages reçus        : 400
 PERDUS                : 0 
 doublons (QoS 1)      : 1
-latence médiane       : 3.4 ms
-latence max           : 13622.7 ms (message pendant la panne)
-reprise publieur      : 1.00 s (coupé à t=11.1s)
-reprise publieur      : 1.00 s (coupé à t=27.8s)
-reprise abonné        : 13.71 s (coupé à t=11.1s)
-reprise abonné        : 1.00 s (coupé à t=27.8s)
+latence médiane       : 2.3 ms
+latence max           : 1007.6 ms (message pendant la panne)
+reprise publieur      : 1.06 s (coupé à t=9.8s)
+reprise publieur      : 1.05 s (coupé à t=26.5s)
+reprise abonné        : 1.05 s (coupé à t=9.8s)
+reprise abonné        : 1.06 s (coupé à t=26.5s)

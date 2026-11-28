@@ -27,8 +27,7 @@ import paho.mqtt.client as mqtt
 
 def creer_client(nom, args, propre=True):
     c = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2, client_id=nom, clean_session=propre)
-    if args.ca:
-        c.tls_set(ca_certs=args.ca, certfile=args.cert, keyfile=args.cle)
+    c.tls_set(ca_certs=args.ca, certfile=args.cert, keyfile=args.cle)
     c.reconnect_delay_set(min_delay=1, max_delay=2)
     c.max_queued_messages_set(0)          # 0 = file illimitée pendant la coupure
     return c
@@ -53,8 +52,10 @@ class Suivi:
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--hote", default="10.10.30.10")
-    p.add_argument("--port", type=int, default=1883)
-    p.add_argument("--ca"); p.add_argument("--cert"); p.add_argument("--cle")
+    p.add_argument("--port", type=int, default=8883)
+    p.add_argument("--ca", default="/gl3/certs-test/ca.crt")
+    p.add_argument("--cert", default="/gl3/certs-test/test_bascule.crt")
+    p.add_argument("--cle", default="/gl3/certs-test/test_bascule.key")
     p.add_argument("--topic", default="test/bascule")
     p.add_argument("--duree", type=float, default=40, help="durée d'envoi (s)")
     p.add_argument("--debit", type=float, default=10, help="messages par seconde")

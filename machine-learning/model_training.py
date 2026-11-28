@@ -1,18 +1,24 @@
 """Filtre de fausses alertes de chute.
 
-- Validation croisee stratifiee (5 plis, melanges) avec predict_proba
+- Validation croisee stratifiee par video (5 plis) avec predict_proba
 - Comparaison de 3 modeles : RandomForest equilibre, RandomForest simple, HistGradientBoosting
 - Choix automatique du seuil : on maximise la precision sous une contrainte de rappel minimal
 - Sauvegarde du meilleur modele + de son seuil dans filtre.joblib
 
 Colonnes attendues dans le CSV :
-confiance, duree_sol_s, vitesse_descente, mouvement_apres_chute, heure, label
+video, confiance, vitesse_descente, label
 
 label : 1 = vraie chute, 0 = fausse alerte.
 
 Usage : python model_training.py [chemin_du_csv]
+
+Le CSV doit contenir une colonne de groupe (video/video_id/id_video) afin que
+les événements d'une même vidéo ne soient jamais répartis entre train et test.
+Le CSV synthétique livré avec le dépôt ne peut pas produire un modèle final.
 """
+import json
 import sys
+from pathlib import Path
 
 import joblib
 import numpy as np
@@ -21,30 +27,36 @@ from sklearn.ensemble import HistGradientBoostingClassifier, RandomForestClassif
 from sklearn.metrics import (average_precision_score, classification_report,
                             confusion_matrix, f1_score, precision_recall_curve,
                             precision_score, recall_score, roc_auc_score)
-from sklearn.model_selection import StratifiedGroupKFold, StratifiedKFold
+from sklearn.model_selection import StratifiedGroupKFold
 
 # ----------------------------------------------------------------------------
 # Parametres
 # ----------------------------------------------------------------------------
-CSV_PATH = r"Detection-de-chutes\machine-learning\evenements025.csv"
+CSV_PATH = Path(__file__).resolve().with_name("evenements025.csv")
 if len(sys.argv) > 1:
-    CSV_PATH = sys.argv[1]
+    CSV_PATH = Path(sys.argv[1]).expanduser().resolve()
 
-FEATURES_BRUTES = ["confiance", "duree_sol_s", "vitesse_descente",
-                "mouvement_apres_chute", "heure"]
+FEATURES_BRUTES = ["confiance", "vitesse_descente"]
 TARGET = "label"
 N_SPLITS = 5
 SEED = 42
 
 RAPPEL_MIN = 0.95          # on ne veut presque jamais rejeter une vraie chute
-HEURE_CYCLIQUE = True      # remplace `heure` par sin/cos (23h et 0h deviennent voisins)
-GROUP_COL = None           # ex. "id_video" si plusieurs evenements viennent de la meme source
-                        # -> active StratifiedGroupKFold pour eviter la fuite de donnees
+HEURE_CYCLIQUE = False     # l'heure réelle n'est pas disponible dans les événements exportés
+GROUP_CANDIDATES = ("video", "video_id", "id_video")
 
 # ----------------------------------------------------------------------------
 # Donnees
 # ----------------------------------------------------------------------------
 df = pd.read_csv(CSV_PATH)
+
+GROUP_COL = next((name for name in GROUP_CANDIDATES if name in df.columns), None)
+if GROUP_COL is None:
+    sys.exit(
+        "Entraînement annulé : le CSV doit contenir une colonne vidéo "
+        f"({', '.join(GROUP_CANDIDATES)}). Le jeu fourni ({CSV_PATH.name}) est "
+        "synthétique et sans groupes; ses scores ne seraient pas une validation fiable."
+    )
 
 colonnes_requises = FEATURES_BRUTES + [TARGET] + ([GROUP_COL] if GROUP_COL else [])
 manquantes = [c for c in colonnes_requises if c not in df.columns]
@@ -61,6 +73,16 @@ else:
 X = df[FEATURES]
 y = df[TARGET]
 groupes = df[GROUP_COL] if GROUP_COL else None
+if not set(y.unique()).issubset({0, 1}) or set(y.unique()) != {0, 1}:
+    sys.exit("Le label doit contenir les deux classes 0 (fausse alerte) et 1 (vraie chute).")
+if groupes.isna().any():
+    sys.exit(f"La colonne de groupes {GROUP_COL!r} contient des valeurs vides.")
+groupes_par_classe = df.assign(_groupe=groupes).groupby(TARGET)["_groupe"].nunique()
+if len(groupes_par_classe) < 2 or int(groupes_par_classe.min()) < N_SPLITS:
+    sys.exit(
+        f"Entraînement annulé : chaque classe doit apparaître dans au moins "
+        f"{N_SPLITS} vidéos distinctes pour la validation groupée."
+    )
 
 print(f"{len(df)} lignes | vraies chutes : {int(y.sum())} | fausses alertes : {int((y == 0).sum())}")
 print(f"Variables : {FEATURES}\n")
@@ -92,9 +114,7 @@ def proba_chute(modele, X_):
 
 
 def decoupage():
-    if GROUP_COL:
-        return StratifiedGroupKFold(n_splits=N_SPLITS, shuffle=True, random_state=SEED).split(X, y, groupes)
-    return StratifiedKFold(n_splits=N_SPLITS, shuffle=True, random_state=SEED).split(X, y)
+    return StratifiedGroupKFold(n_splits=N_SPLITS, shuffle=True, random_state=SEED).split(X, y, groupes)
 
 
 def probas_hors_entrainement(fabrique):
@@ -140,6 +160,28 @@ def metriques(y_true, p, seuil):
         "f1": f1_score(y_true, pred, zero_division=0),
         "faux_rejets": int(((pred == 0) & (y_true == 1)).sum()),    # vraies chutes perdues
         "fausses_alertes_gardees": int(((pred == 1) & (y_true == 0)).sum()),
+    }
+
+
+def metriques_videos(df_events, p, seuil):
+    """Mesure la détection des vidéos de chute et les normales alertées, par vidéo."""
+    scored = df_events[[GROUP_COL, "video_type", TARGET]].copy()
+    scored["pred"] = (p >= seuil).astype(int)
+    chutes = videos_normales_alertees = 0
+    chutes_detectees = 0
+    normales = 0
+    for _, groupe in scored.groupby(GROUP_COL):
+        if (groupe["video_type"] == "normale").all():
+            normales += 1
+            videos_normales_alertees += int(groupe["pred"].any())
+        elif (groupe[TARGET] == 1).any():
+            chutes += 1
+            chutes_detectees += int(((groupe[TARGET] == 1) & (groupe["pred"] == 1)).any())
+    return {
+        "chutes_videos_detectees": chutes_detectees,
+        "chutes_videos_total": chutes,
+        "videos_normales_avec_alerte": videos_normales_alertees,
+        "videos_normales_total": normales,
     }
 
 
@@ -203,6 +245,9 @@ print("\n" + classification_report(
     y, pred_best, target_names=["fausse alerte", "vraie chute"], zero_division=0))
 print("Note : le seuil est choisi sur les memes predictions hors-entrainement que celles evaluees,")
 print("       l'estimation est donc legerement optimiste.\n")
+video_metrics = metriques_videos(df, p_best, seuil_final)
+print("Métriques par vidéo :")
+print(video_metrics)
 
 # ----------------------------------------------------------------------------
 # Modele final entraine sur toutes les donnees
@@ -215,14 +260,30 @@ if hasattr(model, "feature_importances_"):
     print("=== feature_importances_ ===")
     print(importances.round(3).to_string())
 
+rapport = {
+    "csv": str(CSV_PATH),
+    "evenements": int(len(df)),
+    "videos": int(df[GROUP_COL].nunique()),
+    "group_column": GROUP_COL,
+    "folds": N_SPLITS,
+    "objectif_rappel": RAPPEL_MIN,
+    "modele": meilleur_nom,
+    "seuil": seuil_final,
+    "metriques_evenements": metriques(y, p_best, seuil_final),
+    "metriques_videos": video_metrics,
+}
+rapport_path = Path(__file__).resolve().with_name("filtre_rapport.json")
+rapport_path.write_text(json.dumps(rapport, indent=2, ensure_ascii=False), encoding="utf-8")
+
 joblib.dump({
     "model": model,
     "seuil": seuil_final,
     "features": FEATURES,
     "heure_cyclique": HEURE_CYCLIQUE,
     "nom": meilleur_nom,
-}, "filtre.joblib")
-print("\nModele + seuil sauvegardes dans filtre.joblib")
+    "validation": rapport,
+}, Path(__file__).resolve().with_name("filtre.joblib"))
+print(f"\nModele + seuil sauvegardes dans {Path(__file__).resolve().with_name('filtre.joblib')}")
 
 # Utilisation plus tard :
 #   import joblib, numpy as np

@@ -1,25 +1,18 @@
-"""Agent de vérification des chutes (P7 / agent « verif »).
+"""Agent de vérification des chutes (P2), compatible avec le contrat MQTT v1.0.
 
-Flux :
-chute (vision_ch12) -> règles provisoires par variable
-    - règles non satisfaites -> alerte_rejetee (immédiat)
-    - règles satisfaites     -> fenêtre d'attente (threading.Timer)
-          * un soignant annule pendant la fenêtre -> alerte_rejetee (motif annulee_soignant)
-          * fenêtre écoulée sans annulation       -> alerte_confirmee
-
-Les règles ci-dessous sont PROVISOIRES : elles seront remplacées par le
-modèle ML entraîné sur le dataset
-(confiance, duree_sol_s, vitesse_descente, mouvement_apres_chute, heure, label).
+Le filtre actif reste une règle provisoire tant qu'un jeu de données réel,
+groupé par vidéo, ne permet pas d'entraîner et d'évaluer un modèle fiable.
 """
 import os
 import sys
 import threading
+from collections import OrderedDict
 from datetime import datetime
+from pathlib import Path
 from zoneinfo import ZoneInfo
 
 import joblib
-import pandas as pd
-
+import numpy as np
 
 SKELETON_DIR = os.getenv(
     "AGENT_SKELETON_DIR",
@@ -29,34 +22,24 @@ sys.path.insert(0, os.path.abspath(SKELETON_DIR))
 
 from base_agent import BaseAgent
 
-# ------------------------------------------------------------------ topics
-# À confirmer avec le contrat  (préfixes éventuels).
-TOPIC_CHUTE = os.getenv("TOPIC_CHUTE", "chute")
-TOPIC_ANNULATION = os.getenv("TOPIC_ANNULATION", "annulation")
-TOPIC_CONFIRMEE = os.getenv("TOPIC_CONFIRMEE", "alerte_confirmee")
-TOPIC_REJETEE = os.getenv("TOPIC_REJETEE", "alerte_rejetee")
-
-# ----------------------------------------------------- règles provisoires
-SEUIL_CONFIANCE = 0.8          # confiance de la vision : obligatoire
-SEUIL_CONFIANCE_NUIT = 0.7     # plus tolérant la nuit (chute plus grave, moins de témoins)
-SEUIL_DUREE_SOL_S = 3.0        # au sol depuis au moins 3 s
-SEUIL_VITESSE_DESCENTE = 1.0   # descente rapide (vraie chute, pas s'asseoir/s'allonger)
-SEUIL_MOUVEMENT_MAX = 0.2      # peu de mouvement après la chute (ne se relève pas)
-MIN_CRITERES_SECONDAIRES = 2   # sur 3 : durée, vitesse, mouvement
+# ----------------------------------------------------- règle provisoire
+TOPIC_CHUTE = "site/+/chute"
+TOPIC_ANNULATION = "site/+/annulation"
+SEUIL_CONFIANCE = 0.8
+SEUIL_CONFIANCE_NUIT = 0.7
 NUIT_DEBUT, NUIT_FIN = 22, 6   # nuit = 22h -> 6h
-
-DELAI_ATTENTE_S = float(os.getenv("DELAI_ATTENTE_S", "30"))  # fenêtre d'annulation
 TZ = ZoneInfo(os.getenv("TZ_LOCAL", "Africa/Tunis"))
-
-FEATURES = ["confiance", "duree_sol_s", "vitesse_descente",
-            "mouvement_apres_chute", "heure"]
-MODEL_PATH = os.getenv("MODEL_PATH", "filtre.joblib")
-SEUIL_PROBA = float(os.getenv("SEUIL_PROBA", "0.35"))  # à baisser pour favoriser le rappel
-
+MODEL_PATH = Path(os.getenv(
+    "MODEL_PATH", str(Path(__file__).resolve().with_name("filtre.joblib"))
+)).expanduser()
 try:
-    MODEL = joblib.load(MODEL_PATH)
+    MODEL_BUNDLE = joblib.load(MODEL_PATH)
 except FileNotFoundError:
-    MODEL = None  # pas de modèle : on retombe sur les règles
+    MODEL_BUNDLE = None
+if MODEL_BUNDLE is not None and not all(
+    key in MODEL_BUNDLE for key in ("model", "seuil", "features")
+):
+    raise ValueError(f"Artefact ML invalide : {MODEL_PATH}")
 
 
 def est_nuit(heure: int) -> bool:
@@ -77,67 +60,63 @@ def extraire_heure(data: dict) -> int:
         return datetime.now(TZ).hour
 
 
-def evaluer_regles_provisoires(data: dict):
-    """Retourne (plausible: bool, details: dict) selon les règles provisoires."""
-    confiance = float(data.get("confiance", 0))
-    duree = float(data.get("duree_sol_s", 0))
-    vitesse = float(data.get("vitesse_descente", 0))
-    mouvement = float(data.get("mouvement_apres_chute", 1))
+def evaluer_regles(data: dict):
+    """Utilise un modèle compatible si les données requises sont présentes, sinon la règle transitoire."""
     heure = extraire_heure(data)
+    confiance = float(data.get("confiance", 0))
+    if not np.isfinite(confiance) or not 0 <= confiance <= 1:
+        raise ValueError("confiance doit être comprise entre 0 et 1")
 
-    seuil_conf = SEUIL_CONFIANCE_NUIT if est_nuit(heure) else SEUIL_CONFIANCE
+    if MODEL_BUNDLE is not None:
+        valeurs = {
+            "confiance": confiance,
+            "duree_sol_s": data.get("duree_sol_s"),
+            "vitesse_descente": data.get("vitesse_descente"),
+            "mouvement_apres_chute": data.get("mouvement_apres_chute"),
+            "heure": heure,
+        }
+        if MODEL_BUNDLE.get("heure_cyclique"):
+            valeurs["heure_sin"] = float(np.sin(2 * np.pi * heure / 24))
+            valeurs["heure_cos"] = float(np.cos(2 * np.pi * heure / 24))
+        features = MODEL_BUNDLE["features"]
+        manquantes = [nom for nom in features if valeurs.get(nom) is None]
+        if not manquantes:
+            X = np.asarray([[float(valeurs[nom]) for nom in features]], dtype=float)
+            modele = MODEL_BUNDLE["model"]
+            classe_1 = list(modele.classes_).index(1)
+            proba = float(modele.predict_proba(X)[0][classe_1])
+            return proba >= float(MODEL_BUNDLE["seuil"]), {
+                "confiance": confiance,
+                "methode": MODEL_BUNDLE.get("nom", "modele_ml"),
+                "proba_chute": proba,
+            }
+    else:
+        manquantes = []
 
-    ok_confiance = confiance > seuil_conf
-    criteres = {
-        "duree_sol": duree >= SEUIL_DUREE_SOL_S,
-        "vitesse_descente": vitesse >= SEUIL_VITESSE_DESCENTE,
-        "mouvement_apres_chute": mouvement <= SEUIL_MOUVEMENT_MAX,
-    }
-    nb_ok = sum(criteres.values())
-    plausible = ok_confiance and nb_ok >= MIN_CRITERES_SECONDAIRES
-
+    seuil = SEUIL_CONFIANCE_NUIT if est_nuit(heure) else SEUIL_CONFIANCE
+    plausible = confiance >= seuil
     details = {
         "confiance": confiance,
-        "duree_sol_s": duree,
-        "vitesse_descente": vitesse,
-        "mouvement_apres_chute": mouvement,
         "heure": heure,
         "nuit": est_nuit(heure),
-        "seuil_confiance": seuil_conf,
-        "criteres": criteres,
+        "seuil_confiance": seuil,
+        "methode": "regle_provisoire_confiance",
     }
-    return plausible, details
-
-def evaluer_regles(data: dict):
-    """Retourne (plausible: bool, details: dict)."""
-    heure = extraire_heure(data)
-    ligne = {
-        "confiance": float(data.get("confiance", 0)),
-        "duree_sol_s": float(data.get("duree_sol_s", 0)),
-        "vitesse_descente": float(data.get("vitesse_descente", 0)),
-        "mouvement_apres_chute": float(data.get("mouvement_apres_chute", 1)),
-        "heure": heure,
-    }
-
-    if MODEL is None:
-        return evaluer_regles_provisoires(ligne)  # ancienne logique
-
-    X = pd.DataFrame([[ligne[f] for f in FEATURES]], columns=FEATURES)
-    classes = list(MODEL.classes_)
-    proba = float(MODEL.predict_proba(X)[0][classes.index(1)])  # 1 = vraie chute
-    plausible = proba >= SEUIL_PROBA
-
-    details = {**ligne, "proba_chute": round(proba, 3), "methode": "random_forest"}
+    if MODEL_BUNDLE is not None:
+        details["champs_modele_absents"] = manquantes
     return plausible, details
 
 class VerifAgent(BaseAgent):
     def setup(self):
         self._lock = threading.Lock()
-        # chute_id -> {"timer": Timer, "chambre": str, "details": dict}
-        self._en_attente = {}
-        # chute_id -> "confirmee" | "rejetee" | "annulee" (historique léger)
-        self._historique = {}
+        # chute_id -> état; borné pour éviter une croissance mémoire permanente.
+        self._historique = OrderedDict()
         self._compteurs = {"recues": 0, "confirmees": 0, "rejetees": 0, "annulees": 0}
+
+        if MODEL_BUNDLE is None:
+            self.log.warning("aucun modèle ML chargé : filtre provisoire confiance actif")
+        else:
+            self.log.info("artefact ML chargé : %s", MODEL_PATH)
 
         self.subscribe(TOPIC_CHUTE, self.on_chute)
         self.subscribe(TOPIC_ANNULATION, self.on_annulation)
@@ -145,108 +124,82 @@ class VerifAgent(BaseAgent):
     # ------------------------------------------------------------- chute
     def on_chute(self, topic, data):
         chute_id = data.get("id")
-        if not chute_id:
-            self.log.warning("chute sans id, ignorée")
+        parts = topic.split("/")
+        chambre = data.get("chambre")
+        if (len(parts) != 3 or parts[0] != "site" or parts[2] != "chute"
+                or not chambre or parts[1] != chambre):
+            self.log.warning("message chute/topic incohérent sur %s, ignoré", topic)
             return
-        chambre = data.get("chambre", "inconnue")
+        if not chute_id or data.get("version") != 1 or not data.get("horodatage"):
+            self.log.warning("message chute incomplet sur %s, ignoré", topic)
+            return
+
+        with self._lock:
+            if chute_id in self._historique:
+                self.log.info("chute %s déjà traitée, doublon ignoré", chute_id)
+                return
+            self._historique[chute_id] = {"decision": "en_traitement", "chambre": chambre}
+            self._compteurs["recues"] += 1
 
         try:
             plausible, details = evaluer_regles(data)
-        except (TypeError, ValueError):
-            self.log.warning("chute %s : champs invalides, rejetée", chute_id)
-            self._rejeter(chute_id, chambre, {}, motif="donnees_invalides")
+        except (TypeError, ValueError, OverflowError):
+            self.log.warning("chute %s : confiance invalide, rejetée", chute_id)
+            self._publier_decision(chute_id, chambre, data, "alerte_rejetee",
+                                   motif="donnees_invalides")
             return
 
-        with self._lock:
-            self._compteurs["recues"] += 1
-            if chute_id in self._en_attente or chute_id in self._historique:
-                self.log.info("chute %s déjà traitée, doublon ignoré", chute_id)
-                return
+        if details.get("champs_modele_absents"):
+            self.log.warning("modèle ignoré pour %s : champs absents %s",
+                             chute_id, details["champs_modele_absents"])
 
         if not plausible:
-            self.log.info("chute %s (%s) rejetée par les règles : %s",
-                        chute_id, chambre, details["criteres"])
-            self._rejeter(chute_id, chambre, details, motif="regles_non_satisfaites")
+            self.log.info("chute %s (%s) rejetée par la règle provisoire", chute_id, chambre)
+            self._publier_decision(chute_id, chambre, data, "alerte_rejetee",
+                                   motif="seuil_confiance")
             return
 
-        # Plausible -> fenêtre d'attente pendant laquelle un soignant peut annuler
-        timer = threading.Timer(
-            DELAI_ATTENTE_S, self._confirmer, args=(chute_id, chambre, details)
-        )
-        timer.daemon = True
-        with self._lock:
-            self._en_attente[chute_id] = {
-                "timer": timer, "chambre": chambre, "details": details,
-            }
-        timer.start()
-        self.log.info("chute %s (%s) plausible : confirmation dans %.0f s sauf annulation",
-                    chute_id, chambre, DELAI_ATTENTE_S)
+        self.log.info("chute %s (%s) confirmée par la règle provisoire", chute_id, chambre)
+        self._publier_decision(chute_id, chambre, data, "alerte_confirmee")
 
     # -------------------------------------------------------- annulation
     def on_annulation(self, topic, data):
-        """Annulation par un soignant : par ref_id (prioritaire) ou par chambre."""
+        """Enregistre l'annulation d'une décision; ne republie pas de décision."""
         ref_id = data.get("ref_id")
+        parts = topic.split("/")
         chambre = data.get("chambre")
-        soignant = data.get("source", "inconnu")
-
-        with self._lock:
-            cibles = []
-            if ref_id:
-                if ref_id in self._en_attente:
-                    cibles.append(ref_id)
-            elif chambre:
-                cibles = [i for i, e in self._en_attente.items() if e["chambre"] == chambre]
-
-            entrees = [(i, self._en_attente.pop(i)) for i in cibles]
-
-        if not entrees:
-            self.log.info("annulation reçue (ref_id=%s, chambre=%s) : aucune alerte en attente "
-                        "(déjà confirmée, rejetée ou inconnue)", ref_id, chambre)
+        if (len(parts) != 3 or parts[0] != "site" or parts[2] != "annulation"
+                or not ref_id or not chambre or parts[1] != chambre):
+            self.log.warning("annulation/topic incomplet ou incohérent sur %s, ignoré", topic)
             return
-
-        for chute_id, entree in entrees:
-            entree["timer"].cancel()
-            self.log.info("chute %s annulée par %s", chute_id, soignant)
-            with self._lock:
-                self._historique[chute_id] = "annulee"
-                self._compteurs["annulees"] += 1
-            self.publish(TOPIC_REJETEE, {
-                "ref_id": chute_id,
-                "chambre": entree["chambre"],
-                "motif": "annulee_soignant",
-                "annule_par": soignant,
-            })
+        with self._lock:
+            etat = self._historique.get(ref_id)
+            if (not etat or etat["decision"] != "alerte_confirmee"
+                    or etat["chambre"] != chambre):
+                self.log.info("annulation %s sans décision confirmée connue, ignorée", ref_id)
+                return
+            etat["decision"] = "annulee"
+            self._compteurs["annulees"] += 1
+        self.log.info("décision de chute %s annulée (référence conservée)", ref_id)
 
     # ------------------------------------------------------ résultats
-    def _confirmer(self, chute_id, chambre, details):
-        """Appelé par le Timer si personne n'a annulé."""
-        with self._lock:
-            if self._en_attente.pop(chute_id, None) is None:
-                return  # annulée entre-temps
-            self._historique[chute_id] = "confirmee"
-            self._compteurs["confirmees"] += 1
-        self.log.warning("ALERTE CONFIRMÉE : chute %s (%s)", chute_id, chambre)
-        self.publish(TOPIC_CONFIRMEE, {
+    def _publier_decision(self, chute_id, chambre, source, decision, motif=None):
+        """Publie l'unique décision associée à une alerte Vision."""
+        payload = {
             "ref_id": chute_id,
             "chambre": chambre,
-            "confiance": details["confiance"],
-            "duree_sol_s": details["duree_sol_s"],
-            "vitesse_descente": details["vitesse_descente"],
-            "mouvement_apres_chute": details["mouvement_apres_chute"],
-            "delai_attente_s": DELAI_ATTENTE_S,
-        })
-
-    def _rejeter(self, chute_id, chambre, details, motif):
+            "decision": decision,
+            "t_detection": source["horodatage"],
+        }
+        if motif:
+            payload["motif"] = motif
         with self._lock:
-            self._historique[chute_id] = "rejetee"
-            self._compteurs["rejetees"] += 1
-        self.publish(TOPIC_REJETEE, {
-            "ref_id": chute_id,
-            "chambre": chambre,
-            "motif": motif,
-            "confiance": details.get("confiance"),
-            "criteres": details.get("criteres"),
-        })
+            self._historique[chute_id] = {"decision": decision, "chambre": chambre}
+            self._historique.move_to_end(chute_id)
+            while len(self._historique) > 10000:
+                self._historique.popitem(last=False)
+            self._compteurs["confirmees" if decision == "alerte_confirmee" else "rejetees"] += 1
+        self.publish(f"site/{chambre}/decision", payload, qos=1)
 
     # ------------------------------------------------ heartbeat / arrêt
     def get_etat(self) -> str:
@@ -254,12 +207,7 @@ class VerifAgent(BaseAgent):
 
     def on_stop(self):
         with self._lock:
-            for entree in self._en_attente.values():
-                entree["timer"].cancel()
-            if self._en_attente:
-                self.log.warning("arrêt avec %d alerte(s) en attente non confirmée(s)",
-                                len(self._en_attente))
-            self._en_attente.clear()
+            self._historique.clear()
 
 
 if __name__ == "__main__":

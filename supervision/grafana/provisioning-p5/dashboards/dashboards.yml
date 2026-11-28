@@ -1,0 +1,11 @@
+apiVersion: 1
+
+providers:
+  - name: GL3
+    orgId: 1
+    folder: GL3
+    type: file
+    disableDeletion: false
+    editable: true
+    options:
+      path: /var/lib/grafana/dashboards

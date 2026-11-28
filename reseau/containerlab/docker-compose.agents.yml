@@ -1,0 +1,194 @@
+# Application P1-P7 branchée sur les namespaces réseau Containerlab P5.
+# P1 partage le namespace edge (10.10.20.10 + WireGuard).
+# P2-P7 partagent supervision (10.10.30.40), relié au broker P5.
+# Prérequis : ./deploy.sh est déjà lancé et la CA de test P5 existe.
+x-p5-mqtt-env: &p5-mqtt-env
+  MQTT_HOST: 10.10.30.10
+  MQTT_PORT: "8883"
+  TLS_CA: /p5-certs/ca.crt
+
+x-p5-supervision-netns: &p5-supervision-netns
+  network_mode: "container:clab-gl3-supervision"
+  restart: unless-stopped
+
+services:
+  vision:
+    profiles: [vision]
+    build:
+      context: ../..
+      dockerfile: vision/Dockerfile
+    image: gl3/vision-p5:1.0
+    container_name: gl3-agent-vision
+    network_mode: "container:clab-gl3-edge"
+    restart: unless-stopped
+    volumes:
+      - ../haproxy/certs/ca.crt:/p5-certs/ca.crt:ro
+      - ../haproxy/certs/agents/vision_ch12.crt:/p5-certs/client.crt:ro
+      - ../haproxy/certs/agents/vision_ch12.key:/p5-certs/client.key:ro
+      - vision-queue:/data
+    environment:
+      AGENT_NAME: vision_ch12
+      MQTT_HOST: 10.10.30.10
+      MQTT_PORT: "8883"
+      TLS_CA: /p5-certs/ca.crt
+      TLS_CERT: /p5-certs/client.crt
+      TLS_KEY: /p5-certs/client.key
+      VIDEO_SOURCE: ${VISION_VIDEO_SOURCE:-}
+      TORCH_DEVICE: ${VISION_TORCH_DEVICE:-cpu}
+      CAMERA_INDEX: ${VISION_CAMERA_INDEX:-0}
+      CAMERA_FPS: ${VISION_CAMERA_FPS:-30}
+      QUEUE_PATH: /data/vision-queue.db
+
+  verif:
+    build:
+      context: ../..
+      dockerfile: machine-learning/Dockerfile
+    image: gl3/verif-p5:1.0
+    container_name: gl3-agent-verif
+    <<: *p5-supervision-netns
+    environment:
+      AGENT_NAME: verif
+      <<: *p5-mqtt-env
+      TLS_CERT: /p5-certs/client.crt
+      TLS_KEY: /p5-certs/client.key
+    volumes:
+      - ../haproxy/certs/ca.crt:/p5-certs/ca.crt:ro
+      - ../haproxy/certs/agents/verif.crt:/p5-certs/client.crt:ro
+      - ../haproxy/certs/agents/verif.key:/p5-certs/client.key:ro
+
+  securite:
+    build:
+      context: ../..
+      dockerfile: securite/Dockerfile
+    image: gl3/securite-p5:1.0
+    container_name: gl3-agent-securite
+    <<: *p5-supervision-netns
+    env_file:
+      - ../../config/securite.env
+    environment:
+      AGENT_NAME: securite
+      MQTT_HOST: 10.10.30.10
+      MQTT_PORT: "8883"
+      TLS_CA: /p5-certs/ca.crt
+      TLS_CERT: /p5-certs/client.crt
+      TLS_KEY: /p5-certs/client.key
+      ISOLEMENT_API_URL: http://127.0.0.1:8090
+      INVENTAIRE_ISOLEMENT: /app/inventaire.json
+    volumes:
+      - ../haproxy/certs/ca.crt:/p5-certs/ca.crt:ro
+      - ../haproxy/certs/agents/securite.crt:/p5-certs/client.crt:ro
+      - ../haproxy/certs/agents/securite.key:/p5-certs/client.key:ro
+      - ../../isolement/inventaire.json:/app/inventaire.json:ro
+      - ./logs/mosquitto:/logs/mosquitto:ro
+      - ./logs/suricata:/logs/suricata:ro
+    depends_on: [isolement]
+
+  isolement:
+    build:
+      context: ../..
+      dockerfile: isolement/Dockerfile
+    image: gl3/isolement-p5:1.0
+    container_name: gl3-agent-isolement
+    <<: *p5-supervision-netns
+    env_file:
+      - ../../config/isolement.env
+    environment:
+      AGENT_NAME: isolement
+      MQTT_HOST: 10.10.30.10
+      MQTT_PORT: "8883"
+      TLS_CA: /p5-certs/ca.crt
+      TLS_CERT: /p5-certs/client.crt
+      TLS_KEY: /p5-certs/client.key
+      EXECUTEUR: ${P4_EXECUTEUR:-docker}
+      FW_CONTENEUR: clab-gl3-fw
+      SW_CONTENEUR: clab-gl3-sw
+      INVENTAIRE: /app/inventaire.json
+      ETAT_PATH: /data/etat_isolement.json
+    volumes:
+      - ../haproxy/certs/ca.crt:/p5-certs/ca.crt:ro
+      - ../haproxy/certs/agents/isolement.crt:/p5-certs/client.crt:ro
+      - ../haproxy/certs/agents/isolement.key:/p5-certs/client.key:ro
+      - ../../isolement/inventaire.json:/app/inventaire.json:ro
+      - isolement-data:/data
+      - /var/run/docker.sock:/var/run/docker.sock
+
+  comm:
+    build:
+      context: ../..
+      dockerfile: comm/Dockerfile
+    image: gl3/comm-p5:1.0
+    container_name: gl3-agent-comm
+    <<: *p5-supervision-netns
+    env_file:
+      - ../../config/common.env
+    environment:
+      AGENT_NAME: comm
+      MQTT_HOST: 10.10.30.10
+      MQTT_PORT: "8883"
+      TLS_CA: /p5-certs/ca.crt
+      TLS_CERT: /p5-certs/client.crt
+      TLS_KEY: /p5-certs/client.key
+      DASHBOARD_HOST: 0.0.0.0
+      DASHBOARD_PORT: "8080"
+      COMM_DB_PATH: /data/comm.sqlite
+    volumes:
+      - ../haproxy/certs/ca.crt:/p5-certs/ca.crt:ro
+      - ../haproxy/certs/agents/comm.crt:/p5-certs/client.crt:ro
+      - ../haproxy/certs/agents/comm.key:/p5-certs/client.key:ro
+      - comm-data:/data
+
+  supervision-agent:
+    build:
+      context: ../..
+      dockerfile: supervision/Dockerfile
+    image: gl3/supervision-p5:1.0
+    container_name: gl3-agent-supervision
+    <<: *p5-supervision-netns
+    env_file:
+      - ../../config/common.env
+    environment:
+      AGENT_NAME: supervision
+      MQTT_HOST: 10.10.30.10
+      MQTT_PORT: "8883"
+      TLS_CA: /p5-certs/ca.crt
+      TLS_CERT: /p5-certs/client.crt
+      TLS_KEY: /p5-certs/client.key
+      METRICS_PORT: "8000"
+    volumes:
+      - ../haproxy/certs/ca.crt:/p5-certs/ca.crt:ro
+      - ../haproxy/certs/agents/supervision.crt:/p5-certs/client.crt:ro
+      - ../haproxy/certs/agents/supervision.key:/p5-certs/client.key:ro
+
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    container_name: gl3-prometheus-p5
+    <<: *p5-supervision-netns
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+    volumes:
+      - ../../supervision/prometheus-p5.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-p5-data:/prometheus
+    depends_on: [supervision-agent]
+
+  grafana:
+    image: grafana/grafana:12.1.1
+    container_name: gl3-grafana-p5
+    <<: *p5-supervision-netns
+    env_file:
+      - ../../supervision/.env
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    volumes:
+      - grafana-p5-data:/var/lib/grafana
+      - ../../supervision/grafana/provisioning-p5:/etc/grafana/provisioning:ro
+      - ../../supervision/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    depends_on: [prometheus]
+
+volumes:
+  vision-queue:
+  isolement-data:
+  comm-data:
+  prometheus-p5-data:
+  grafana-p5-data:

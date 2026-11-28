@@ -27,8 +27,8 @@ import paho.mqtt.client as mqtt
 
 # Adresse du broker : modifiable via l'environnement, sans toucher au code.
 HOST = os.getenv("MQTT_HOST", "localhost")
-PORT = int(os.getenv("MQTT_PORT", "1883"))
-USE_TLS = os.getenv("MQTT_TLS", "0") == "1"
+PORT = int(os.getenv("MQTT_PORT", "8883"))
+USE_TLS = True
 
 # Canaux que l'agent Sécurité a le droit de lire (contrat §6).
 ABONNEMENTS = ["site/#", "agents/#"]
@@ -85,9 +85,9 @@ def main():
     # --- Client MQTT ----------------------------------------------------------
     client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2, client_id="securite_enregistreur")
     if USE_TLS:
-        client.tls_set(ca_certs=os.environ["MQTT_CA"],
-                       certfile=os.environ["MQTT_CERT"],
-                       keyfile=os.environ["MQTT_KEY"],
+        client.tls_set(ca_certs=os.getenv("MQTT_CA", os.getenv("TLS_CA", "/certs/ca.crt")),
+                       certfile=os.getenv("MQTT_CERT", os.getenv("TLS_CERT", "/certs/securite.crt")),
+                       keyfile=os.getenv("MQTT_KEY", os.getenv("TLS_KEY", "/certs/securite.key")),
                        tls_version=ssl.PROTOCOL_TLS_CLIENT)
 
     def on_connect(client, userdata, flags, reason_code, properties):

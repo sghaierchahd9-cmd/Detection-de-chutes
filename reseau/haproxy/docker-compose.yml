@@ -25,6 +25,8 @@ services:
     <<: *noeud
     container_name: ha-broker1
     command: bash /gl3/haproxy/scripts/start-broker.sh
+    volumes:
+      - ../containerlab/logs/mosquitto:/var/log/mosquitto
     environment: { ROLE: broker1, MODE_COMPOSE: "1" }
     networks: { gl3_net: { ipv4_address: 10.10.30.11 } }
 
@@ -32,6 +34,8 @@ services:
     <<: *noeud
     container_name: ha-broker2
     command: bash /gl3/haproxy/scripts/start-broker.sh
+    volumes:
+      - ../containerlab/logs/mosquitto:/var/log/mosquitto
     environment: { ROLE: broker2, MODE_COMPOSE: "1" }
     networks: { gl3_net: { ipv4_address: 10.10.30.12 } }
 

@@ -1,11 +1,11 @@
-Envoi de 150 messages (5.0/s) vers 10.10.30.10:1883
+Envoi de 150 messages (5.0/s) vers 10.10.30.10:8883
 
 ================ RÉSULTAT ================
 messages envoyés      : 150
 messages reçus        : 150
 PERDUS                : 0 
 doublons (QoS 1)      : 0
-latence médiane       : 1136.5 ms
-latence max           : 15926.1 ms (message pendant la panne)
-reprise publieur      : 5.11 s (coupé à t=19.0s)
-reprise abonné        : 5.10 s (coupé à t=19.0s)
+latence médiane       : 1159.8 ms
+latence max           : 15939.5 ms (message pendant la panne)
+reprise publieur      : 4.13 s (coupé à t=19.8s)
+reprise abonné        : 4.12 s (coupé à t=19.8s)

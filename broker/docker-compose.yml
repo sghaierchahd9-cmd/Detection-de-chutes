@@ -9,6 +9,7 @@ services:
       - ./mosquitto/config/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
       - ./mosquitto/config/acl:/mosquitto/config/acl:ro
       - ./mosquitto/data:/mosquitto/data
+      - ../reseau/containerlab/logs/mosquitto/solo:/mosquitto/log
       - ../certs/ca.crt:/mosquitto/certs/ca.crt:ro
       - ../certs/broker.crt:/mosquitto/certs/broker.crt:ro
       - ../certs/broker.key:/mosquitto/certs/broker.key:ro

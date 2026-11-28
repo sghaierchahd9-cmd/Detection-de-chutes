@@ -39,6 +39,16 @@ VERIFICATION_LATENCY = Histogram(
     "Elapsed time from fall detection to verification decision",
     buckets=(0.5, 1, 2, 3, 5, 7, 10, 15, 30),
 )
+NOTIFICATION_LATENCY = Histogram(
+    "gl3_notification_latency_seconds",
+    "Elapsed time from verification decision to caregiver notification display",
+    buckets=(0.5, 1, 2, 3, 5, 7, 10, 15, 30),
+)
+ISOLATION_RESULTS = Counter(
+    "gl3_isolation_results_total",
+    "Isolation execution outcomes reported by P4",
+    ["action", "result"],
+)
 
 
 class SupervisionAgent(BaseAgent):
@@ -55,6 +65,8 @@ class SupervisionAgent(BaseAgent):
         self.subscribe("agents/+/heartbeat", self._on_heartbeat, qos=0)
         self.subscribe("agents/+/status", self._on_status, qos=1)
         self.subscribe("site/+/decision", self._on_decision, qos=1)
+        self.subscribe("site/+/notification", self._on_notification, qos=1)
+        self.subscribe("agents/isolement/resultat", self._on_isolation_result, qos=1)
         self.subscribe("securite/alerte", self._on_security_alert, qos=1)
         self.log.info("Prometheus metrics available on port %s", metrics_port)
 
@@ -116,6 +128,33 @@ class SupervisionAgent(BaseAgent):
         if level in ("alerte", "isolement"):
             SECURITY_ALERTS.labels(level).inc()
 
+    def _on_notification(self, topic, data):
+        parts = topic.split("/")
+        if len(parts) != 3 or parts[0] != "site" or parts[2] != "notification":
+            return
+        try:
+            decided = datetime.fromisoformat(data["t_decision"].replace("Z", "+00:00"))
+            notified = datetime.fromisoformat(data["t_notification"].replace("Z", "+00:00"))
+            elapsed = (notified - decided).total_seconds()
+            if elapsed >= 0:
+                NOTIFICATION_LATENCY.observe(elapsed)
+        except (KeyError, TypeError, ValueError):
+            self.log.warning("Invalid notification timestamps on %s", topic)
+
+    def _on_isolation_result(self, topic, data):
+        if topic != "agents/isolement/resultat" or data.get("source") != "isolement":
+            self.log.warning("Isolation result/topic mismatch on %s", topic)
+            return
+        action = data.get("action")
+        result = data.get("resultat")
+        if action not in ("isoler", "lever") or result not in ("ok", "refuse", "erreur"):
+            self.log.warning("Invalid isolation result on %s", topic)
+            return
+        if not data.get("ref_id"):
+            self.log.warning("Isolation result without ref_id on %s", topic)
+            return
+        ISOLATION_RESULTS.labels(action, result).inc()
+
     def _publish_agent_down(self, agent, detail):
         with self._lock:
             if agent in self._reported_down:
@@ -139,7 +178,7 @@ class SupervisionAgent(BaseAgent):
                 snapshots = list(self._last_seen.items())
             for agent, last_seen in snapshots:
                 elapsed = now - last_seen
-                missed = max(0, int(elapsed // HEARTBEAT_INTERVAL) - 1)
+                missed = max(0, int(elapsed // HEARTBEAT_INTERVAL))
                 MISSED_HEARTBEATS.labels(agent).set(missed)
                 if elapsed >= FAILURE_AFTER:
                     AGENT_ONLINE.labels(agent).set(0)

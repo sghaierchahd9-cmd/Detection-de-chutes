@@ -8,17 +8,20 @@ Cette partie ajoute l’agent Supervision, les métriques Prometheus et un table
 - Un agent est déclaré en panne après 15 secondes sans heartbeat (3 intervalles de 5 secondes). Un Last Will `hors_ligne` déclenche aussi une alerte technique.
 - L’agent publie `supervision/alerte_technique` une seule fois par épisode de panne. Le retour d’un heartbeat réarme l’alerte.
 - Les décisions permettent de mesurer le délai entre `t_detection` et l’horodatage de la décision.
-- Les métriques Prometheus sont exposées sur le port 8000. Le tableau affiche l’état, les heartbeats manqués, la latence de vérification et les compteurs d’alertes.
+- Les résultats P4 sur `agents/isolement/resultat` sont comptés par action (`isoler` / `lever`) et résultat (`ok` / `refuse` / `erreur`), puis affichés dans Grafana.
+- Les métriques Prometheus sont exposées sur le port 8000. Le tableau affiche l’état, les heartbeats manqués, les latences de vérification et de notification, les résultats d’isolement P4 et les compteurs d’alertes.
 
 ## Démarrer la supervision
 
-Le broker doit déjà tourner sur le réseau Docker `gl3_net`. Crée un mot de passe Grafana local : copie `.env.example` vers `.env`, puis remplace la valeur. `.env` est ignoré par Git.
+Le broker doit déjà tourner sur le réseau Docker `gl3_net`. P7 reprend `MQTT_HOST` depuis `config/common.env` : utilise `mosquitto` avec le broker autonome ou `10.10.30.10` avec la haute disponibilité P5. Le nom ou l’adresse doit correspondre au certificat serveur. Crée un mot de passe Grafana local : copie `.env.example` vers `.env`, puis remplace la valeur. `.env` est ignoré par Git.
 
 Depuis le dossier `supervision/` :
 
 ```bash
 docker compose --env-file .env up --build -d
 ```
+
+Pour rattacher P7 au Containerlab P5 déjà démarré, utiliser le profil partagé décrit dans [`reseau/containerlab/INTEGRATION_AGENTS_P5.md`](../reseau/containerlab/INTEGRATION_AGENTS_P5.md).
 
 - Grafana : <http://localhost:3000>
 - Prometheus : <http://localhost:9090>
@@ -36,4 +39,4 @@ Les chambres Vision sont listées explicitement lors de la génération des ACL 
 
 Chaque responsable relit la section qui lui est attribuée dans `CONTRAT_MQTT.md` et coche la colonne « Validé » après accord. La v1.0 reste en version de travail tant que P1 à P6 n’ont pas répondu. Le tableau de suivi est à la section 9 du contrat.
 
-La latence de notification soignant (`t_notification`) sera affichable après intégration de P6; pour l’instant, le tableau mesure la latence détection → décision à partir des messages du contrat.
+P6 publie `site/{chambre}/notification` au premier affichage de l’alerte et fournit `t_decision` / `t_notification`. L’agent de supervision observe ces horodatages dans `gl3_notification_latency_seconds`; Grafana affiche les quantiles p50 et p95 du délai décision → notification. La mesure suppose que le tableau de bord P6 est ouvert pour afficher l’alerte.

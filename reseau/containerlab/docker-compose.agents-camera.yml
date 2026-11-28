@@ -1,0 +1,4 @@
+services:
+  vision:
+    devices:
+      - ${VISION_CAMERA_DEVICE:-/dev/video0}:/dev/video0

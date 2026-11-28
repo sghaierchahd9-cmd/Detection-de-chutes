@@ -19,7 +19,7 @@ from datetime import datetime, timezone
 import paho.mqtt.client as mqtt
 
 HOST = os.getenv("MQTT_HOST", "localhost")
-PORT = int(os.getenv("MQTT_PORT", "1883"))
+PORT = int(os.getenv("MQTT_PORT", "8883"))
 
 # Machines acceptées : garde-fou pour ne jamais viser autre chose que le labo local.
 HOTES_AUTORISES = {"localhost", "127.0.0.1"}
@@ -73,6 +73,9 @@ def main():
     # même, le broker déconnecterait la vraie caméra simulée.
     client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2,
                          client_id=f"attaquant_{args.equipement}")
+    client.tls_set(ca_certs=os.getenv("TLS_CA", "/certs/ca.crt"),
+                   certfile=os.getenv("TLS_CERT", f"/certs/{args.equipement}.crt"),
+                   keyfile=os.getenv("TLS_KEY", f"/certs/{args.equipement}.key"))
     client.connect(HOST, PORT)
     client.loop_start()
 

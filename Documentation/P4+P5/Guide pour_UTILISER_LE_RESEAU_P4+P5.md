@@ -72,8 +72,10 @@ openssl rand -hex 24
 Ouvrir `config/isolement.env` et régler ces lignes (le jeton est celui affiché par `openssl`) :
 ```
 MQTT_HOST=mosquitto
-MQTT_PORT=1883
-TLS_CA=
+MQTT_PORT=8883
+TLS_CA=/certs/ca.crt
+TLS_CERT=/certs/isolement.crt
+TLS_KEY=/certs/isolement.key
 EXECUTEUR=docker
 ISOLEMENT_API_TOKEN=<jeton>
 ```
@@ -116,7 +118,7 @@ Deux possibilités selon le besoin :
 
 **A. Développement simple — broker unique de P6**
 ```
-MQTT_HOST=mosquitto     MQTT_PORT=1883     (réseau Docker : gl3_net)
+MQTT_HOST=mosquitto     MQTT_PORT=8883     TLS/mTLS obligatoire (réseau Docker : gl3_net)
 ```
 
 **B. Haute disponibilité — 2 brokers + VIP (P5)**
@@ -129,7 +131,7 @@ docker compose up -d --build
 ```
 Puis, dans la configuration de l'agent :
 ```
-MQTT_HOST=10.10.30.10   MQTT_PORT=1883 (développement) ou 8883 (TLS)
+MQTT_HOST=10.10.30.10   MQTT_PORT=8883 (TLS/mTLS obligatoire)
 ```
 Dans le `docker-compose.yml` de l'agent :
 ```yaml
@@ -138,7 +140,7 @@ networks:
   gl3_net:
     external: true
 ```
-✅ Test : `mosquitto_pub -h 10.10.30.10 -t test/ha -m ok` ne renvoie pas d'erreur.
+✅ Test MQTT avec certificats : port `8883`, CA et certificat client requis.
 État des brokers : `http://10.10.30.10:8404/stats`.
 
 **Recommandé pour les agents qui s'abonnent** (vérification, communication, supervision, sécurité,

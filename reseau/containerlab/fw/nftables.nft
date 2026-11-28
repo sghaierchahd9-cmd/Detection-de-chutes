@@ -75,8 +75,8 @@ table inet gl3 {
         iifname $IF_PASS oifname $IF_SRV ip saddr @iperf_autorise ip daddr $WGSRV meta l4proto { tcp, udp } th dport 5201 accept
         iifname $IF_PASS oifname $IF_SRV ip saddr @iperf_autorise ip daddr $WGSRV icmp type echo-request accept
 
-        # F2 admin -> serveurs : SSH, API, Grafana, Prometheus, Alertmanager, stats HAProxy
-        iifname $IF_ADM oifname $IF_SRV ip saddr $ADMIN tcp dport { 22, 3000, 8000, 8404, 9090, 9093 } accept
+        # F2 admin -> serveurs : SSH, P6, Grafana, Prometheus, API et stats HAProxy
+        iifname $IF_ADM oifname $IF_SRV ip saddr $ADMIN tcp dport { 22, 3000, 8000, 8080, 8404, 9090, 9093 } accept
         # F3 admin -> passerelle : maintenance SSH
         iifname $IF_ADM oifname $IF_PASS ip saddr $ADMIN ip daddr $EDGE tcp dport 22 accept
 

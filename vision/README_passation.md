@@ -135,4 +135,4 @@ python test_coherence.py                           # cohérence entraînement / 
 - `FrameSubsampler` suppose que la caméra tient réellement `cam_fps` : une webcam qui annonce 30 fps mais en livre moins décale la sélection. Mesurer la cadence réelle à l'ouverture de la caméra.
 
 ## 9. À valider ensemble
-Cadence 15 fps, où tourne l'agent (PC, Raspberry Pi, passerelle : change les contraintes de vitesse du modèle), cadence de la caméra de démo (décide si `FrameSubsampler` reste utile ou si « une image sur deux » suffit), règle des NaN, format du message MQTT (avec P6). Voir la liste à cocher dans `CONTRAT.md`.
+Cadence 15 fps, où tourne l'agent (PC, Raspberry Pi, passerelle : change les contraintes de vitesse du modèle), cadence de la caméra de démo (décide si `FrameSubsampler` reste utile ou si « une image sur deux » suffit), règle des NaN et configuration de la chambre (`AGENT_NAME=vision_chNN`, `CHAMBRE=NN`). Le topic et le format MQTT suivent désormais `CONTRAT_MQTT.md`; voir la liste à cocher dans `CONTRAT.md`.

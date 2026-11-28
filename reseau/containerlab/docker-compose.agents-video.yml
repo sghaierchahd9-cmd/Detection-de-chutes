@@ -1,0 +1,6 @@
+services:
+  vision:
+    environment:
+      VIDEO_SOURCE: /app/video.mp4
+    volumes:
+      - ${VISION_VIDEO_PATH:?Set VISION_VIDEO_PATH to a readable video file}:/app/video.mp4:ro

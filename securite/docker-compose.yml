@@ -1,0 +1,24 @@
+services:
+  securite-agent:
+    build:
+      context: ..
+      dockerfile: securite/Dockerfile
+    image: gl3/securite:1.0
+    container_name: securite-agent
+    env_file:
+      - ../config/common.env
+      - ../config/securite.env
+    volumes:
+      - ../certs/ca.crt:/certs/ca.crt:ro
+      - ../certs/securite.crt:/certs/securite.crt:ro
+      - ../certs/securite.key:/certs/securite.key:ro
+      - ../isolement/inventaire.json:/app/inventaire.json:ro
+      - ../reseau/containerlab/logs/mosquitto:/logs/mosquitto:ro
+      - ../reseau/containerlab/logs/suricata:/logs/suricata:ro
+    networks: [gl3_net]
+    restart: unless-stopped
+
+networks:
+  gl3_net:
+    external: true
+    name: gl3_net

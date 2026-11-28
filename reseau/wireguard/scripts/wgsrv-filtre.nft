@@ -16,8 +16,8 @@ table inet wgsrv {
     chain forward {
         type filter hook forward priority filter; policy drop;
         ct state established,related accept
-        # passerelle -> VIP du broker : MQTT TLS (8883). 1883 = dev, à retirer quand P7 coupe 1883
-        iifname "wg0" ip saddr 10.10.100.1 ip daddr 10.10.30.10 tcp dport { 8883, 1883 } accept
+        # Passerelle -> VIP du broker : MQTT TLS/mTLS uniquement sur 8883.
+        iifname "wg0" ip saddr 10.10.100.1 ip daddr 10.10.30.10 tcp dport 8883 accept
         counter drop
     }
 }

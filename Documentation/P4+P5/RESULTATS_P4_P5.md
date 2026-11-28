@@ -162,6 +162,8 @@ qui garde alors ses messages pendant son absence. À appliquer aux agents abonn�
 
 ### 3.6 Latence de transport (sonde MQTT depuis la passerelle, à travers tunnel + HAProxy + broker)
 
+La mesure 1883 ci-dessous est un ancien relevé de développement conservé à titre historique. La configuration actuelle accepte uniquement 8883 avec TLS/mTLS.
+
 | Port | RTT médian | RTT max | Transport aller estimé |
 |---|---|---|---|
 | 1883 (sans TLS, développement) | 1,6 ms | 2,3 ms | 0,8 ms |

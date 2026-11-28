@@ -1,0 +1,4 @@
+# The network lab runs these files inside Linux containers and under WSL.
+reseau/**/*.sh text eol=lf
+reseau/**/*.nft text eol=lf
+reseau/**/*.rules text eol=lf

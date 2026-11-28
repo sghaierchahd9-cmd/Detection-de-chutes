@@ -9,7 +9,8 @@ if [ "${MODE_COMPOSE:-0}" != 1 ]; then
 fi
 
 RUN=/run/gl3-$ROLE; DATA=/var/lib/mosquitto/$ROLE; CERTS=/etc/mosquitto/certs-$ROLE
-mkdir -p "$RUN" "$DATA" "$CERTS"
+LOG_DIR=/var/log/mosquitto
+mkdir -p "$RUN" "$DATA" "$CERTS" "$LOG_DIR"
 chown -R mosquitto: "$DATA" 2>/dev/null
 
 # Certificats : copiés pour que l'utilisateur "mosquitto" puisse lire la clé.
@@ -17,14 +18,14 @@ chown -R mosquitto: "$DATA" 2>/dev/null
 SRC=""
 for d in "$GL3_DIR/certs" "$HA/certs"; do [ -f "$d/server.crt" ] && { SRC=$d; break; }; done
 CONF=$RUN/mosquitto.conf
-sed -e "s|@DATA@|$DATA|" -e "s|@CERTS@|$CERTS|" "$HA/mosquitto/broker.conf.tpl" > "$CONF"
+sed -e "s|@DATA@|$DATA|" -e "s|@CERTS@|$CERTS|" -e "s|@ROLE@|$ROLE|" "$HA/mosquitto/broker.conf.tpl" > "$CONF"
 if [ -n "$SRC" ]; then
     cp "$SRC/ca.crt" "$SRC/server.crt" "$SRC/server.key" "$CERTS/"
     chown -R mosquitto: "$CERTS" 2>/dev/null; chmod 600 "$CERTS/server.key"
     log "TLS/mTLS actif sur 8883 (certificats : $SRC)"
 else
-    sed -i '/# --- TLS DEBUT/,/# --- TLS FIN/d' "$CONF"
-    log "ATTENTION : pas de certificats -> 1883 seulement"
+    log "ERREUR : certificats TLS/mTLS absents ; broker non demarre (aucun repli en clair)"
+    exit 1
 fi
 
 mosquitto -c "$CONF" > "$RUN/mosquitto.log" 2>&1 &

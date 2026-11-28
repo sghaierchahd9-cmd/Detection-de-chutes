@@ -14,8 +14,10 @@ qui_a_la_vip() {
 }
 
 lancer_test() {  # $1 = nom ; la panne est provoquée depuis ici pendant que le test tourne
-    dx haproxy1 mosquitto_sub -h 10.10.30.12 -i test_bascule_sub -c -q 1 -t test/bascule -W 2 >/dev/null 2>&1
-    docker exec $LAB-edge python3 /gl3/mesures/test_bascule.py --hote 10.10.30.10 --port 1883 \
+    dx haproxy1 mosquitto_sub -h 10.10.30.12 -p 8883 \
+        --cafile /gl3/haproxy/certs/ca.crt --cert /gl3/haproxy/certs/test_bascule.crt \
+        --key /gl3/haproxy/certs/test_bascule.key -i test_bascule_sub -c -q 1 -t test/bascule -W 2 >/dev/null 2>&1
+    docker exec $LAB-edge python3 /gl3/mesures/test_bascule.py --hote 10.10.30.10 --port 8883 \
         --duree 40 --debit 10 > "resultats/bascule_$1.txt" 2>&1 &
     PID_TEST=$!
 }

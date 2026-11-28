@@ -93,6 +93,7 @@ topology:
         - ./scripts:/gl3/scripts:ro
         - ./captures:/captures
         - ../haproxy:/gl3/haproxy:ro
+        - ./logs/mosquitto:/var/log/mosquitto
 
     broker2:
       cmd: bash /gl3/haproxy/scripts/start-broker.sh
@@ -101,6 +102,7 @@ topology:
         - ./scripts:/gl3/scripts:ro
         - ./captures:/captures
         - ../haproxy:/gl3/haproxy:ro
+        - ./logs/mosquitto:/var/log/mosquitto
 
     haproxy1:
       cmd: bash /gl3/haproxy/scripts/start-haproxy.sh

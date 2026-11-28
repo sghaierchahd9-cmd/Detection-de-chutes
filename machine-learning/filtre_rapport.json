@@ -1,0 +1,24 @@
+{
+  "csv": "C:\\Users\\ons sassi\\Downloads\\rizou\\Detection-de-chutes\\machine-learning\\events_p2_augmented.csv",
+  "evenements": 988,
+  "videos": 105,
+  "group_column": "video",
+  "folds": 5,
+  "objectif_rappel": 0.95,
+  "modele": "RF simple",
+  "seuil": 0.7221446608946607,
+  "metriques_evenements": {
+    "seuil": 0.7221446608946607,
+    "precision": 0.9622030237580994,
+    "rappel": 0.9519230769230769,
+    "f1": 0.9570354457572503,
+    "faux_rejets": 45,
+    "fausses_alertes_gardees": 35
+  },
+  "metriques_videos": {
+    "chutes_videos_detectees": 94,
+    "chutes_videos_total": 95,
+    "videos_normales_avec_alerte": 6,
+    "videos_normales_total": 10
+  }
+}

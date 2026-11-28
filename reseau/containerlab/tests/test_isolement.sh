@@ -1,14 +1,22 @@
 #!/bin/bash
 # Test du mécanisme d'isolement (P4, tâche 8 ; intégration P3 tâche 9).
 # Prérequis : labo lancé + agent isolement lancé avec EXECUTEUR=docker
-#   (cd isolement && docker compose up -d --build)
+#   (cd isolement && docker compose -f docker-compose.yml -f docker-compose.docker.yml up -d --build)
 # Utilisation : sudo ISOLEMENT_API_TOKEN=... ./tests/test_isolement.sh
 cd "$(dirname "$0")" && source ./lib.sh
 API=${API:-http://127.0.0.1:8090}
 TOKEN=${ISOLEMENT_API_TOKEN:?donne le jeton : ISOLEMENT_API_TOKEN=... $0}
-MQTT_HOTE=${MQTT_HOTE:-127.0.0.1}; MQTT_PORT=${MQTT_PORT:-1883}
+MQTT_HOTE=${MQTT_HOTE:-127.0.0.1}; MQTT_PORT=${MQTT_PORT:-8883}
+MQTT_CA=${MQTT_CA:-${TLS_CA:-}}
+MQTT_CERT=${MQTT_CERT:-${TLS_CERT:-}}
+MQTT_KEY=${MQTT_KEY:-${TLS_KEY:-}}
 
 api() { curl -s -m 5 -X POST "$API/$1" -H "Authorization: Bearer $TOKEN" -d "$2"; echo; }
+mqtt_pub() {
+    [ -r "$MQTT_CA" ] && [ -r "$MQTT_CERT" ] && [ -r "$MQTT_KEY" ] || return 1
+    mosquitto_pub -h "$MQTT_HOTE" -p "$MQTT_PORT" --cafile "$MQTT_CA" \
+        --cert "$MQTT_CERT" --key "$MQTT_KEY" -q 1 -t "$1" -m "$2"
+}
 
 ATT_IP=$(dx attaquant ip -4 -o addr show eth1 | awk '{print $4}' | cut -d/ -f1)
 [ -n "$ATT_IP" ] || { echo "attaquant sans adresse"; exit 1; }
@@ -37,9 +45,9 @@ api isoler '{"equipement":"broker","ip":"10.10.30.10"}' | grep -q refuse \
     || { echo "  [FAIL] le broker aurait été isolé !"; FAIL=$((FAIL+1)); }
 
 titre "Levée de l'isolement"
-if command -v mosquitto_pub >/dev/null && mosquitto_pub -h "$MQTT_HOTE" -p "$MQTT_PORT" -t test/ping -m x 2>/dev/null; then
+if command -v mosquitto_pub >/dev/null && mqtt_pub test/ping x 2>/dev/null; then
     echo "  levée par MQTT (topic securite/isolement, comme P3)"
-    mosquitto_pub -h "$MQTT_HOTE" -p "$MQTT_PORT" -q 1 -t securite/isolement -m \
+    mqtt_pub securite/isolement \
       "{\"version\":1,\"id\":\"lv0001\",\"source\":\"securite\",\"horodatage\":\"$(date -u +%FT%TZ)\",\"action\":\"lever\",\"equipement\":\"attaquant_labo\",\"ip\":\"$ATT_IP\",\"score\":0.1,\"raison\":\"fin_alerte\"}"
     sleep 2
 else

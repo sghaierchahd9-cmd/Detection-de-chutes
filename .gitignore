@@ -7,7 +7,9 @@ models/*
 !models/.gitkeep
 __pycache__/
 .pytest_cache/
+.venv/
 *.db
+comm/*.sqlite*
 vision/*.png
 
 # --- Réseau P4 + P5 : secrets et fichiers générés, NE JAMAIS COMMITER
@@ -18,4 +20,9 @@ reseau/containerlab/clab-gl3/
 reseau/containerlab/.gl3.clab.yml.bak
 reseau/containerlab/logs/suricata/*
 !reseau/containerlab/logs/suricata/.gitkeep
+reseau/containerlab/logs/mosquitto/*
+!reseau/containerlab/logs/mosquitto/.gitkeep
+!reseau/containerlab/logs/mosquitto/solo/
+reseau/containerlab/logs/mosquitto/solo/*
+!reseau/containerlab/logs/mosquitto/solo/.gitkeep
 reseau/containerlab/captures/*.pcap

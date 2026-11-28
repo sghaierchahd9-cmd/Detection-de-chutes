@@ -1,3 +1,4 @@
+import os
 import paho.mqtt.client as mqtt
 
 def on_connect(client, userdata, flags, reason_code, properties):
@@ -10,5 +11,8 @@ def on_message(client, userdata, msg):
 client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2)
 client.on_connect = on_connect
 client.on_message = on_message
-client.connect("localhost", 1883)
+client.tls_set(ca_certs=os.getenv("TLS_CA", "certs/ca.crt"),
+               certfile=os.getenv("TLS_CERT", "certs/test_client.crt"),
+               keyfile=os.getenv("TLS_KEY", "certs/test_client.key"))
+client.connect(os.getenv("MQTT_HOST", "localhost"), int(os.getenv("MQTT_PORT", "8883")))
 client.loop_forever()

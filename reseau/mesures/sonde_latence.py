@@ -43,8 +43,10 @@ def lire_iso(txt):
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--hote", default="10.10.30.10")
-    p.add_argument("--port", type=int, default=1883)
-    p.add_argument("--ca"); p.add_argument("--cert"); p.add_argument("--cle")
+    p.add_argument("--port", type=int, default=8883)
+    p.add_argument("--ca", default="/gl3/certs-test/ca.crt")
+    p.add_argument("--cert", default="/gl3/certs-test/sonde_latence.crt")
+    p.add_argument("--cle", default="/gl3/certs-test/sonde_latence.key")
     p.add_argument("--nom", default="sonde_latence", help="client_id = CN du certificat")
     p.add_argument("--periode", type=float, default=1.0, help="secondes entre 2 mesures")
     p.add_argument("--duree", type=float, help="campagne : s'arrête après N s et affiche un bilan")
@@ -70,8 +72,7 @@ def main():
     chutes = {}          # id du message de chute -> instant de réception
 
     c = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2, client_id=args.nom)
-    if args.ca:
-        c.tls_set(ca_certs=args.ca, certfile=args.cert, keyfile=args.cle)
+    c.tls_set(ca_certs=args.ca, certfile=args.cert, keyfile=args.cle)
     c.reconnect_delay_set(1, 5)
 
     def on_connect(cl, u, f, rc, pr=None):

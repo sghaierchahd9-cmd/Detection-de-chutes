@@ -80,7 +80,7 @@ réseau de la chambre.
 | Broker 1 / Broker 2 (Mosquitto) | 10.10.30.11 / .12 | broker1 / broker2 |
 | HAProxy 1 / HAProxy 2 | 10.10.30.13 / .14 | haproxy1 / haproxy2 |
 | Backend (API) / PostgreSQL | 10.10.30.20 / .21 | api / postgres |
-| Agents Vérification / Sécurité / Communication / Supervision | 10.10.30.31 à .34 | verif, securite, comm, supervision |
+| Agents P2 / P3 / P4 / P6 / P7 intégrés au Containerlab | namespace supervision, 10.10.30.40 | verif, securite, isolement, comm, supervision |
 | Prometheus + Grafana | 10.10.30.40 | grafana |
 | Passerelle edge chambre 12 | 10.10.20.10 | passerelle-ch12 |
 | PC d'administration | 10.10.40.10 | admin |
@@ -95,7 +95,7 @@ Règle d'or : **tout est refusé**, sauf les lignes ci-dessous. Chaque refus est
 | N° | Source | Destination | Port | À quoi ça sert |
 |---|---|---|---|---|
 | F1 | Passerelle 10.10.20.10 | Serveur WireGuard 10.10.30.2 | UDP 51820 | Tunnel chiffré : transporte les alertes MQTT (8883 à l'intérieur) |
-| F2 | Admin 10.10.40.10 | VLAN 30 | TCP 22, 3000, 8000, 8404, 9090, 9093 | SSH, Grafana, API, stats HAProxy, Prometheus, Alertmanager |
+| F2 | Admin 10.10.40.10 | VLAN 30 | TCP 22, 3000, 8000, 8080, 8404, 9090, 9093 | SSH, Grafana, P6, métriques, API, stats HAProxy, Prometheus, Alertmanager |
 | F3 | Admin | Passerelle | TCP 22 | Maintenance |
 | F4 | Supervision 10.10.30.40 | Passerelle | TCP 9100, 9105 | Métriques de la passerelle + sonde de latence (P5) |
 | F5 | VLAN 30 | Internet | TCP 443, 587 | Telegram / SMS (HTTPS), email |
@@ -109,10 +109,10 @@ Règle d'or : **tout est refusé**, sauf les lignes ci-dessous. Chaque refus est
 | – | Passerelle ↔ autre équipement du VLAN 20 | | | **Refusé** dans le switch (ports isolés) |
 | – | Tout le reste | | | **Refusé + journalisé** (`GL3-REFUS-...`) |
 
-À l'intérieur du tunnel, le serveur WireGuard filtre encore : la passerelle ne peut
-joindre **que** `10.10.30.10` sur 8883 (et 1883 tant que P7 ne l'a pas coupé).
+À l’intérieur du tunnel, le serveur WireGuard filtre encore : la passerelle ne peut
+joindre **que** `10.10.30.10` sur 8883. Le port 1883 est désactivé et ne doit pas être autorisé.
 
-Ports du broker (contrat §7) : 8883/TCP uniquement à travers le pare-feu ; 1883 ne traverse jamais le pare-feu.
+Ports du broker (contrat §7) : 8883/TCP uniquement à travers le pare-feu ; 1883 est bloqué et ne traverse jamais le pare-feu.
 
 ## 4. Démarrage rapide
 
@@ -123,4 +123,4 @@ sudo ./tests/tout_tester.sh            # tests P4 + P5 non destructifs
 sudo ./destroy.sh                      # tout arrêter
 ```
 
-Les guides détaillés sont à la racine : `GUIDE_P4_Reseau_A.md` et `GUIDE_P5_Reseau_B.md`.
+Les guides détaillés sont à la racine : `GUIDE_P4_Reseau_A.md` et `GUIDE_P5_Reseau_B.md`. L’intégration P1-P7 dans le plan de données P5 est documentée dans [`containerlab/INTEGRATION_AGENTS_P5.md`](containerlab/INTEGRATION_AGENTS_P5.md).

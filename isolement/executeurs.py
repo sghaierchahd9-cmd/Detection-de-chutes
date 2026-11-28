@@ -137,8 +137,15 @@ class ExecuteurNftables:
     def lever(self, ip, port=None, vlan=None):
         fam, table, s = NFT_SET
         code, out = self._nft("delete", "element", fam, table, s, "{", ip, "}")
-        if code != 0 and "No such file" not in out and "does not exist" not in out:
-            raise ErreurExecution(f"nft delete : {out}")
+        if code != 0:
+            if "No such file" in out or "does not exist" in out:
+                # Une entrée absente est idempotente, mais un set absent signifie
+                # que le pare-feu n'est pas prêt : ne pas annoncer une libération.
+                code_set, out_set = self._nft("-j", "list", "set", fam, table, s)
+                if code_set != 0:
+                    raise ErreurExecution(f"nft set quarantaine absent : {out_set or out}")
+            else:
+                raise ErreurExecution(f"nft delete : {out}")
         detail = f"{ip} retirée de la quarantaine"
         if port and vlan:
             self._deplacer_port(port, VLAN_QUARANTAINE, vlan)

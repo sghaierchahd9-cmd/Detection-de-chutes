@@ -18,7 +18,7 @@ appliquer() {  # $1 = paramètres netem ou "normal"
 scenario() {   # $1 nom, $2 paramètres netem
     titre "Scénario $1 : netem $2"
     appliquer "$2"
-    dx edge python3 /gl3/mesures/sonde_latence.py --hote 10.10.30.10 --duree 20 --periode 0.5 \
+    dx edge python3 /gl3/mesures/sonde_latence.py --hote 10.10.30.10 --port 8883 --duree 20 --periode 0.5 \
         | grep -E "BILAN|RTT|transport" | sed 's/^/  /'
     appliquer normal
 }
@@ -37,7 +37,7 @@ case "${1:-campagne}" in
           scenario "perte 5 %"    "loss 5%"
           scenario "perte 20 %"   "loss 20%"
           titre "Coupure totale de 15 s pendant un envoi d'alertes (file + QoS 1)"
-          docker exec $LAB-edge python3 /gl3/mesures/test_bascule.py --hote 10.10.30.10 \
+          docker exec $LAB-edge python3 /gl3/mesures/test_bascule.py --hote 10.10.30.10 --port 8883 \
               --duree 30 --debit 5 > resultats/coupure.txt 2>&1 &
           P=$!; sleep 9; appliquer "loss 100%"; echo "  t=8s coupure"; sleep 15
           appliquer normal; echo "  t=23s réseau rétabli"; wait $P

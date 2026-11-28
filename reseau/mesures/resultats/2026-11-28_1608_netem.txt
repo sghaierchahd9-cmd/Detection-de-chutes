@@ -1,0 +1,33 @@
+
+=== Scénario référence : netem delay 0ms ===
+  BILAN : 39 sondes, 39 réponses, 0 perdues (0.0 %)
+  RTT ms : min 1.0  médiane 2.1  p95 3.7  max 3.9
+  transport aller estimé (médiane/2) : 1.0 ms  (budget < 500 ms)
+
+=== Scénario retard : netem delay 100ms 20ms ===
+  BILAN : 38 sondes, 38 réponses, 0 perdues (0.0 %)
+  RTT ms : min 179.3  médiane 212.5  p95 333.0  max 377.6
+  transport aller estimé (médiane/2) : 106.3 ms  (budget < 500 ms)
+
+=== Scénario perte 5 % : netem loss 5% ===
+  BILAN : 39 sondes, 39 réponses, 0 perdues (0.0 %)
+  RTT ms : min 1.6  médiane 2.5  p95 47.7  max 217.1
+  transport aller estimé (médiane/2) : 1.2 ms  (budget < 500 ms)
+
+=== Scénario perte 20 % : netem loss 20% ===
+  BILAN : 37 sondes, 33 réponses, 4 perdues (10.8 %)
+  RTT ms : min 3.3  médiane 1557.0  p95 4512.4  max 4863.4
+  transport aller estimé (médiane/2) : 778.5 ms  (budget < 500 ms)
+
+=== Coupure totale de 15 s pendant un envoi d'alertes (file + QoS 1) ===
+  t=8s coupure
+  t=23s réseau rétabli
+  ================ RÉSULTAT ================
+  messages envoyés      : 150
+  messages reçus        : 150
+  PERDUS                : 0 
+  doublons (QoS 1)      : 0
+  latence médiane       : 1159.8 ms
+  latence max           : 15939.5 ms (message pendant la panne)
+  reprise publieur      : 4.13 s (coupé à t=19.8s)
+  reprise abonné        : 4.12 s (coupé à t=19.8s)

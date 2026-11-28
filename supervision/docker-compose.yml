@@ -8,7 +8,6 @@ services:
       - ../config/common.env
     environment:
       AGENT_NAME: supervision
-      MQTT_HOST: mosquitto
       MQTT_PORT: "8883"
       TLS_CA: /certs/ca.crt
       TLS_CERT: /certs/supervision.crt

@@ -12,7 +12,7 @@ from datetime import datetime, timezone
 import paho.mqtt.client as mqtt
 
 HOST = os.getenv("MQTT_HOST", "localhost")
-PORT = int(os.getenv("MQTT_PORT", "1883"))
+PORT = int(os.getenv("MQTT_PORT", "8883"))
 HEARTBEAT_S = 5.0
 AGENTS_DE_FOND = ["verif", "comm", "supervision", "isolement"]
 
@@ -32,6 +32,9 @@ class Agent:
     def __init__(self, nom):
         self.nom = nom
         self.client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2, client_id=nom)
+        self.client.tls_set(ca_certs=os.getenv("TLS_CA", "/certs/ca.crt"),
+                            certfile=os.getenv("TLS_CERT_DIR", "/certs") + f"/{nom}.crt",
+                            keyfile=os.getenv("TLS_KEY_DIR", "/certs") + f"/{nom}.key")
         self.client.will_set(f"agents/{nom}/status",
                              msg(nom, etat="hors_ligne"), qos=1, retain=True)
         self.client.on_connect = self.on_connect
