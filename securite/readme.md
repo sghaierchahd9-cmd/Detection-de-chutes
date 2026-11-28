@@ -16,7 +16,7 @@ Forest, un score de risque et l'Agent Sécurité qui agit sur ce score.
 | 4. Scripts d'attaque | ✅ Les 4 scénarios du contrat (`attaques/`) |
 | 5. Extraction des variables | ✅ `entrainement/extraire_variables.py` |
 | 6. Entraînement de l'Isolation Forest | ✅ Modèle entraîné et évalué — voir *Résultats* |
-| 7. Score de risque avec décroissance | ⬜ À faire |
+| 7. Score de risque avec décroissance | ✅ `entrainement/score_risque.py` — voir *Résultats* |
 | 8. Agent Sécurité (lecture `eve.json`, isolement) | ⬜ À faire |
 | 9. Intégration avec P4 | ⬜ À faire |
 
@@ -31,6 +31,28 @@ calme, 3 chambres, 8 chambres actif, sans agents de fond), `contamination=0.02` 
 | `flood_messages` | 2/2 détectées |
 | `canal_interdit` | 6/6 détectées |
 | `connexions_multiples` | 0/1 — **non détectable avec les variables actuelles** (voir *Limites connues*) |
+
+### Score de risque (tâche 7)
+
+Rejoué sur l'ensemble des fenêtres (normales + attaques), avec décroissance
+basée sur le temps réel écoulé (`t_debut_fenetre`), demi-vie 60 s, seuil
+alerte 0,5, seuil isolement 0,8 :
+
+| Équipement / scénario | Résultat |
+|---|---|
+| `flood_messages` | atteint `isolement` (score jusqu'à 1,0) |
+| `canal_interdit` | atteint `isolement` (score jusqu'à 1,0) |
+| `connexions_multiples` | reste à `normal`, cohérent avec la limite ci-dessus |
+| Fenêtres normales isolées à tort | **0** sur 4855, hors rémanence (voir ci-dessous) |
+
+**Rémanence après une attaque confirmée** : une fois le score à 1,0, il lui
+faut plusieurs dizaines de secondes pour redescendre sous le seuil
+d'isolement (0,8), même une fois l'attaque terminée. Une fenêtre étiquetée
+`normal` juste après une attaque peut donc encore apparaître en niveau
+`isolement` : c'est le comportement voulu (éviter de lever l'isolement
+trop vite), pas un faux positif du modèle. À garder en tête pour la
+tâche 8 : l'équipement reste isolé un moment après la fin réelle d'une
+attaque, ce qui a un coût à assumer dans le rapport.
 
 ## Structure du dossier
 
@@ -48,7 +70,9 @@ securite/
 │   ├── enregistreur.py          écoute le broker et écrit le trafic dans un CSV
 │   ├── verif_csv.py              contrôle rapide d'un enregistrement
 │   ├── extraire_variables.py     calcule les variables par équipement et fenêtre de 10 s
-│   └── entrainer_modele.py       entraîne et évalue l'Isolation Forest
+│   ├── entrainer_modele.py       entraîne et évalue l'Isolation Forest
+│   └── score_risque.py           score de risque avec décroissance (classe ScoreRisque,
+│                                 réutilisée par l'Agent Sécurité en production)
 ├── donnees/               CSV de trafic et journal des attaques (hors Git)
 ├── modele/                modèle entraîné, joblib (hors Git)
 ├── tests/                 tests ponctuels (connexion, TLS)
@@ -145,6 +169,25 @@ Entraîne uniquement sur des fenêtres `normal`, jamais sur une attaque.
 Affiche le taux de faux positifs sur un jeu normal séparé et le taux de
 détection par type d'attaque. Sauvegarde dans `modele/isolation_forest.joblib`.
 
+### 8. Score de risque
+
+```powershell
+python entrainement\score_risque.py --variables donnees\variables_toutes.csv
+```
+
+Rejoue une suite de fenêtres (triées par équipement puis par temps réel,
+`t_debut_fenetre`) à travers le modèle puis le score de risque, et affiche
+le score maximum atteint par équipement et par label, ainsi que le nombre
+de fenêtres normales isolées à tort. Paramètres réglables : `--hausse`,
+`--demi-vie-s`, `--seuil-alerte`, `--seuil-isolement`.
+
+**Important** : le score dépend du temps réel écoulé entre deux
+observations d'un même équipement, pas d'un numéro de fenêtre : des CSV de
+variables extraits séparément (ex. `variables_normal.csv` et
+`variables_attaques.csv`) ont chacun leur propre numérotation de fenêtre à
+partir de zéro, donc toujours trier/raisonner sur `t_debut_fenetre` pour
+combiner plusieurs fichiers, jamais sur `fenetre` seul.
+
 ## Limites connues
 
 - **`connexions_multiples` n'est pas détectable avec les variables
@@ -177,6 +220,17 @@ détection par type d'attaque. Sauvegarde dans `modele/isolation_forest.joblib`.
   l'inverse de ce qu'on attendrait d'un flood réel, souvent plus
   irrégulier. Cela n'a pas empêché la détection ici, car l'écart de débit
   (`messages_par_s`) reste de toute façon très marqué.
+- **`attaque_connexions_multiples.py` publie sous un `client_id` différent
+  à chaque connexion** (`vision_ch12_c0`, `_c1`, ...), ce qui crée des
+  équipements fictifs dans les données au lieu de tout attribuer à
+  `vision_ch12`. Sans effet sur les résultats (chaque ligne reste à score
+  0, cohérent avec la non-détection déjà actée), mais à corriger pour des
+  données plus propres : publier `"source": equipement` plutôt que le
+  `client_id` de connexion.
+- **Rémanence du score après une attaque confirmée.** Avec une demi-vie de
+  60 s, un équipement reste au niveau `isolement` plusieurs dizaines de
+  secondes après la fin réelle d'une attaque, le temps que le score
+  redescende sous le seuil. Voir *Résultats, score de risque*.
 
 ## Questions ouvertes auprès de P7 / P4
 
