@@ -1,3 +1,7 @@
 type,equipement,t_debut,t_fin,parametres
 flood_messages,vision_ch12,1795796828.910,1795796848.910,rythme=50.0/s
 canal_interdit,vision_ch12,1795799682.502,1795799702.504,rythme=2/s;topics=5
+connexions_multiples,vision_ch12,1795866381.653,1795866401.856,rythme=3.0/s;connexions=59
+scan_ports,vision_ch12,1795868152.097,1795868156.959,intensite=rapide;cible=localhost
+canal_interdit,vision_ch12,1795871816.658,1795871876.660,rythme=2/s;topics=5
+flood_messages,vision_ch12,1795872796.265,1795872816.265,rythme=50.0/s
