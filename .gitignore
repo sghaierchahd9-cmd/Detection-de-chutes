@@ -1,0 +1,4 @@
+securite/config/securite.env
+securite/certs/
+securite/models/
+venv/
