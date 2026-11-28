@@ -9,6 +9,15 @@ FW=$GL3_DIR/fw
 attendre_iface eth1
 sysctl -qw net.ipv4.ip_forward=1 2>/dev/null || true
 ip link set eth1 up
+# Containerlab peut créer eth1 avant d'avoir raccordé son pair côté switch.
+# Attendre le carrier pour que les sous-interfaces VLAN soient créées après
+# l'établissement effectif du trunk.
+for _ in $(seq 1 120); do
+    ip -o link show eth1 | grep -q LOWER_UP && break
+    sleep 1
+done
+ip -o link show eth1 | grep -q LOWER_UP \
+    || { log "ERREUR : trunk eth1 sans carrier"; exit 1; }
 
 # 1) Une sous-interface par VLAN sur le trunk (eth1.20 = VLAN 20, etc.)
 for v in 20 30 40 99; do
@@ -41,5 +50,9 @@ suricata -c /etc/suricata/suricata.yaml -S "$FW/suricata/local.rules" \
          --af-packet="${SURICATA_IFACE:-eth1}" -l /var/log/suricata -k none \
          > /var/log/suricata/suricata.out 2>&1 &
 log "Suricata lancé (eve.json dans /var/log/suricata)"
+
+# Expose les tableaux à Windows uniquement sur le loopback du poste.
+python3 "$GL3_DIR/scripts/ui-proxy.py" > /var/log/ui-proxy.log 2>&1 &
+log "Proxy local des tableaux démarré (ports hôte 18080, 13000, 19090)"
 
 garder_vivant

@@ -53,6 +53,9 @@ table inet gl3 {
         # F9 administration du pare-feu
         iifname $IF_ADM ip saddr $ADMIN tcp dport 22 accept
 
+        # Interface locale des tableaux (ports publiés sur 127.0.0.1 par Docker).
+        iifname $IF_WAN ip saddr 172.30.30.1 tcp dport { 18080, 13000, 19090 } accept
+
         counter name refus_entree log prefix "GL3-REFUS-ENTREE " drop
     }
 

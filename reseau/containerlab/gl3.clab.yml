@@ -25,6 +25,10 @@ topology:
     # ------------------------------------------------------------------ P4
     fw:
       cmd: bash /gl3/scripts/start-fw.sh
+      ports:
+        - "127.0.0.1:18080:18080/tcp"
+        - "127.0.0.1:13000:13000/tcp"
+        - "127.0.0.1:19090:19090/tcp"
       binds:
         - ./scripts:/gl3/scripts:ro
         - ./captures:/captures
