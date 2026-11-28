@@ -1,5 +1,5 @@
 {
-  "thr": 0.5,
+  "thr": 0.586,
   "seeds": [
     0
   ],
@@ -8,15 +8,26 @@
   "sol_angle": 60.0,
   "fps": 15,
   "fenetre": 30,
-  "n_evenements": 100,
-  "comptage": {
+  "n_neg_par_video": 5,
+  "n_evenements_lstm": 99,
+  "n_negatifs_echantillonnes": 44,
+  "comptage_lstm": {
     "chute/1": 95,
-    "normale/0": 5
+    "normale/0": 4
   },
   "videos_normales": 31,
   "heures_normales_evaluees": 0.1387,
   "fausses_alertes_normales_par_seed": {
-    "0": 5
+    "0": 4
   },
-  "fausses_alertes_par_heure_moyenne": 36.05
+  "fausses_alertes_par_heure_moyenne": 28.84,
+  "videos_avec_chute": 96,
+  "chutes_detectees_par_seed": {
+    "0": 95
+  },
+  "chutes_manquees_par_seed": {
+    "0": [
+      "le2i_Coffee_room_01_video_(14)"
+    ]
+  }
 }
