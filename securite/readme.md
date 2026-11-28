@@ -15,10 +15,22 @@ Forest, un score de risque et l'Agent Sécurité qui agit sur ce score.
 | 3. Enregistrement du trafic normal | ✅ 4 scénarios enregistrés et vérifiés |
 | 4. Scripts d'attaque | ✅ Les 4 scénarios du contrat (`attaques/`) |
 | 5. Extraction des variables | ✅ `entrainement/extraire_variables.py` |
-| 6. Entraînement de l'Isolation Forest | 🔶 En cours — voir *Limites connues* |
+| 6. Entraînement de l'Isolation Forest | ✅ Modèle entraîné et évalué — voir *Résultats* |
 | 7. Score de risque avec décroissance | ⬜ À faire |
 | 8. Agent Sécurité (lecture `eve.json`, isolement) | ⬜ À faire |
 | 9. Intégration avec P4 | ⬜ À faire |
+
+## Résultats de l'entraînement
+
+Entraîné sur 1382 fenêtres normales (4 scénarios combinés : 1 chambre
+calme, 3 chambres, 8 chambres actif, sans agents de fond), `contamination=0.02` :
+
+| Scénario | Résultat |
+|---|---|
+| Faux positifs (jeu normal de test) | 1,7 % |
+| `flood_messages` | 2/2 détectées |
+| `canal_interdit` | 6/6 détectées |
+| `connexions_multiples` | 0/1 — **non détectable avec les variables actuelles** (voir *Limites connues*) |
 
 ## Structure du dossier
 
@@ -135,37 +147,42 @@ détection par type d'attaque. Sauvegarde dans `modele/isolation_forest.joblib`.
 
 ## Limites connues
 
-- **`nb_connexions` n'est pas renseignée.** Elle dépend d'une source que
-  P7 doit encore fournir (compteurs `$SYS` globaux ou comptage par CN).
-  La colonne reste à `NaN` et est exclue automatiquement de
-  l'entraînement tant qu'elle est vide.
+- **`connexions_multiples` n'est pas détectable avec les variables
+  actuelles.** Testé sur un échantillon réel : `messages_par_s`,
+  `taille_moyenne`, `nb_canaux` et `regularite` sont identiques à une
+  fenêtre normale pendant cette attaque — les reconnexions republient un
+  `status` retained, exclu de l'enregistrement, et ne laissent donc aucune
+  trace dans les messages comptés. La détection de ce scénario dépend
+  entièrement de l'ajout d'une variable `nb_connexions` fonctionnelle, à
+  obtenir de P7 (compteurs `$SYS` globaux ou comptage par CN).
+- **`nb_connexions` n'est pas renseignée** dans les CSV extraits : elle
+  reste à `NaN` et est exclue automatiquement de l'entraînement tant
+  qu'aucune valeur n'est disponible.
 - **`canal_interdit` n'est que partiellement visible.** L'agent Sécurité
   ne lit que `site/#` et `agents/#` (ses droits ACL) ; les tentatives de
   publication sur `securite/#` ou `supervision/#` ne sont donc pas
-  enregistrées directement. Seul le compteur de refus que P7 doit publier
-  (`agents/supervision/refus`, point encore ouvert) pourrait révéler ces
-  tentatives.
-- **`connexions_multiples` n'est détectée qu'indirectement**, via la
-  répétition anormale de messages `status`, en l'absence d'un vrai compteur
-  de connexions par équipement.
-- **Volume d'entraînement actuellement faible.** Avec quelques dizaines de
-  fenêtres par scénario, l'Isolation Forest calibre mal son seuil
-  (`contamination`) : un flood à 50 messages/s, pourtant trois chambres
-  (`5a` fois) plus actif que la normale, n'est pas toujours détecté. Les 4
-  scénarios normaux doivent être combinés (`variables_normal.csv` complet,
-  pas un seul scénario) et la durée d'enregistrement allongée si besoin.
-- **Les variables `taille_moyenne` et `nb_canaux` n'apportent rien pour le
-  flood** (le message et le canal restent identiques au trafic normal) :
-  seule `messages_par_s` porte le signal pour ce scénario, ce qui dilue
-  la détection quand les 4 variables pèsent à égalité dans le modèle.
-- **Le flood simulé est trop régulier.** Le script envoie les messages à
-  intervalle rigoureusement calculé, ce qui donne une `regularite` plus
-  basse que le trafic normal (qui a un bruit de ±0,1 s) — à l'inverse de
-  ce qu'on attendrait d'un flood réel, souvent plus irrégulier.
+  enregistrées directement. Malgré cela, la détection locale est de 6/6
+  sur l'échantillon testé, grâce aux deux canaux restés visibles
+  (`site/+/chute` d'une autre chambre, `site/+/decision`). Seul le
+  compteur de refus que P7 doit publier (`agents/supervision/refus`,
+  point encore ouvert) révélerait les tentatives sur les 3 autres canaux.
+- **Volume d'entraînement nécessaire plus important qu'il n'y paraît.**
+  Un premier essai avec 81 fenêtres seulement donnait un seuil mal calibré
+  (une poignée de fenêtres `verif` liées à une chute dominait le seuil et
+  masquait même le flood). Avec les 4 scénarios combinés (1382 fenêtres),
+  le modèle sépare nettement le trafic normal des attaques testées.
+- **Le flood simulé est plus régulier que le trafic normal.** Le script
+  envoie les messages à intervalle rigoureusement calculé, ce qui donne
+  une `regularite` plus basse qu'en trafic normal (bruit de ±0,1 s) — à
+  l'inverse de ce qu'on attendrait d'un flood réel, souvent plus
+  irrégulier. Cela n'a pas empêché la détection ici, car l'écart de débit
+  (`messages_par_s`) reste de toute façon très marqué.
 
 ## Questions ouvertes auprès de P7 / P4
 
 - Nombre de connexions par équipement : `$SYS` global ou comptage par CN ?
+  **Priorité haute** : sans cette variable, `connexions_multiples` reste
+  indétectable (confirmé par test, voir *Limites connues*).
 - Compteur ou journal des publications refusées par l'ACL, par équipement.
 - Seuil précis définissant `connexions_multiples` (actuellement : plus de
   3 connexions du même CN en 10 s, proposition non validée).

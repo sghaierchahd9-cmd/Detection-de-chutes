@@ -95,8 +95,7 @@ def extraire(messages, attaques):
         # (normal) ; grand, ou 0 avec un seul message = rien à comparer.
         instants = groupe.t_reception.sort_values().to_numpy()
         intervalles = np.diff(instants)
-        regularite = float(np.std(intervalles)) if len(intervalles) > 1 else np.nan
-
+        regularite = float(np.std(intervalles)) if len(intervalles) >= 1 else np.nan
         lignes.append({
             "source": source,
             "fenetre": fenetre,
