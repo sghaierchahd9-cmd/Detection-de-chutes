@@ -1,0 +1,80 @@
+# Haute disponibilité du broker (P5) — version docker compose pour toute l'équipe.
+# Remplace le broker unique de P6 (broker/docker-compose.yml) :
+#
+#   agents ──► VIP 10.10.30.10 ──► haproxy1 (MASTER) ──► broker1 (actif)
+#                         └──────► haproxy2 (BACKUP) ──► broker2 (secours)
+#
+# Démarrage (depuis reseau/haproxy) :
+#   docker compose -f ../../broker/docker-compose.yml down   # arrêter le broker unique
+#   docker network rm gl3_net                                 # recréé ici avec le bon sous-réseau
+#   bash scripts/certs_dev.sh                                 # si pas encore les certificats de P7
+#   docker compose up -d --build
+# Les agents utilisent alors MQTT_HOST=10.10.30.10 (dans config/common.env).
+
+x-noeud: &noeud
+  image: gl3/reseau-node:1.0
+  build: ../images/node
+  volumes:
+    - ./:/gl3/haproxy:ro
+    - ../containerlab/scripts:/gl3/scripts:ro
+    - ../../certs:/gl3/certs:ro          # vrais certificats de P7 s'ils existent
+  restart: unless-stopped
+
+services:
+  ha-broker1:
+    <<: *noeud
+    container_name: ha-broker1
+    command: bash /gl3/haproxy/scripts/start-broker.sh
+    environment: { ROLE: broker1, MODE_COMPOSE: "1" }
+    networks: { gl3_net: { ipv4_address: 10.10.30.11 } }
+
+  ha-broker2:
+    <<: *noeud
+    container_name: ha-broker2
+    command: bash /gl3/haproxy/scripts/start-broker.sh
+    environment: { ROLE: broker2, MODE_COMPOSE: "1" }
+    networks: { gl3_net: { ipv4_address: 10.10.30.12 } }
+
+  ha-haproxy1:
+    <<: *noeud
+    container_name: ha-haproxy1
+    command: bash /gl3/haproxy/scripts/start-haproxy.sh
+    cap_add: [NET_ADMIN, NET_RAW, NET_BROADCAST]
+    environment:
+      ROLE: haproxy1
+      MODE_COMPOSE: "1"
+      IFACE: eth0
+      IP: 10.10.30.13/24
+      ETAT: MASTER
+      PRIORITE: "150"
+      PAIR_IP: 10.10.30.14
+      B1: 10.10.30.11
+      B2: 10.10.30.12
+    networks: { gl3_net: { ipv4_address: 10.10.30.13 } }
+
+  ha-haproxy2:
+    <<: *noeud
+    container_name: ha-haproxy2
+    command: bash /gl3/haproxy/scripts/start-haproxy.sh
+    cap_add: [NET_ADMIN, NET_RAW, NET_BROADCAST]
+    environment:
+      ROLE: haproxy2
+      MODE_COMPOSE: "1"
+      IFACE: eth0
+      IP: 10.10.30.14/24
+      ETAT: BACKUP
+      PRIORITE: "100"
+      PAIR_IP: 10.10.30.13
+      B1: 10.10.30.11
+      B2: 10.10.30.12
+    networks: { gl3_net: { ipv4_address: 10.10.30.14 } }
+
+networks:
+  gl3_net:
+    name: gl3_net
+    ipam:
+      config:
+        - subnet: 10.10.30.0/24
+          gateway: 10.10.30.1
+          # Docker ne distribue que .128 à .254 : les adresses fixes du plan restent libres
+          ip_range: 10.10.30.128/25

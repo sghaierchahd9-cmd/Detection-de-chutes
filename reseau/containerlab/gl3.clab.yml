@@ -1,0 +1,150 @@
+# Labo réseau GL3 « Détection de chutes » — P4 (topologie) + P5 (tunnel, HA)
+# Démarrage :  sudo ./deploy.sh        Arrêt : sudo ./destroy.sh
+#
+#   camera ══(câble analogique, sans IP)══ edge ─┐
+#                                    attaquant ─┤ VLAN 20 (ports isolés)
+#   wgsrv broker1 broker2 haproxy1 haproxy2 supervision ─┤ VLAN 30 ── sw ══trunk══ fw ── Internet (eth0)
+#                                        admin ─┤ VLAN 40
+#                                  (quarantaine)  VLAN 99
+#
+# Seul le pare-feu garde l'interface de gestion eth0 de containerlab (accès
+# Internet). Les autres nœuds la coupent au démarrage : sinon ils pourraient se
+# parler par eth0 en contournant le pare-feu.
+name: gl3
+
+mgmt:
+  network: clab-gl3-mgmt
+  ipv4-subnet: 172.30.30.0/24
+
+topology:
+  defaults:
+    kind: linux
+    image: gl3/reseau-node:1.0
+
+  nodes:
+    # ------------------------------------------------------------------ P4
+    fw:
+      cmd: bash /gl3/scripts/start-fw.sh
+      binds:
+        - ./scripts:/gl3/scripts:ro
+        - ./captures:/captures
+        - ./fw:/gl3/fw:ro
+        - ./logs/suricata:/var/log/suricata
+
+    sw:
+      cmd: bash /gl3/scripts/start-sw.sh
+      binds:
+        - ./scripts:/gl3/scripts:ro
+        - ./captures:/captures
+
+    camera:
+      # Caméra analogique : aucun réglage IP, un simple câble vers la passerelle.
+      cmd: bash /gl3/scripts/start-hote.sh
+      env: { ROLE: camera }
+      binds:
+        - ./scripts:/gl3/scripts:ro
+
+    attaquant:
+      # Équipement compromis branché dans la zone passerelle (adresse par DHCP).
+      cmd: bash /gl3/scripts/start-hote.sh
+      env: { ROLE: attaquant, DHCP: "1" }
+      binds:
+        - ./scripts:/gl3/scripts:ro
+        - ./captures:/captures
+
+    admin:
+      cmd: bash /gl3/scripts/start-hote.sh
+      env: { ROLE: admin, IP: 10.10.40.10/24, GW: 10.10.40.1 }
+      binds:
+        - ./scripts:/gl3/scripts:ro
+        - ./captures:/captures
+
+    supervision:
+      # Emplacement de Prometheus/Grafana de P7 (ici un simple hôte de test).
+      cmd: bash /gl3/scripts/start-hote.sh
+      env: { ROLE: supervision, IP: 10.10.30.40/24, GW: 10.10.30.1 }
+      binds:
+        - ./scripts:/gl3/scripts:ro
+        - ./captures:/captures
+
+    # ------------------------------------------------------------------ P5
+    edge:
+      cmd: bash /gl3/scripts/start-hote.sh
+      env: { ROLE: edge, IP: 10.10.20.10/24, GW: 10.10.20.1 }
+      binds:
+        - ./scripts:/gl3/scripts:ro
+        - ./captures:/captures
+        - ../wireguard:/gl3/wireguard:ro
+        - ../mesures:/gl3/mesures:ro
+        - ../haproxy/certs:/gl3/certs-test:ro
+
+    wgsrv:
+      cmd: bash /gl3/scripts/start-hote.sh
+      env: { ROLE: wgsrv, IP: 10.10.30.2/24, GW: 10.10.30.1 }
+      binds:
+        - ./scripts:/gl3/scripts:ro
+        - ./captures:/captures
+        - ../wireguard:/gl3/wireguard:ro
+
+    broker1:
+      cmd: bash /gl3/haproxy/scripts/start-broker.sh
+      env: { ROLE: broker1, IP: 10.10.30.11/24, GW: 10.10.30.1 }
+      binds:
+        - ./scripts:/gl3/scripts:ro
+        - ./captures:/captures
+        - ../haproxy:/gl3/haproxy:ro
+
+    broker2:
+      cmd: bash /gl3/haproxy/scripts/start-broker.sh
+      env: { ROLE: broker2, IP: 10.10.30.12/24, GW: 10.10.30.1 }
+      binds:
+        - ./scripts:/gl3/scripts:ro
+        - ./captures:/captures
+        - ../haproxy:/gl3/haproxy:ro
+
+    haproxy1:
+      cmd: bash /gl3/haproxy/scripts/start-haproxy.sh
+      env:
+        ROLE: haproxy1
+        IP: 10.10.30.13/24
+        GW: 10.10.30.1
+        IFACE: eth1
+        ETAT: MASTER
+        PRIORITE: "150"
+        PAIR_IP: 10.10.30.14
+        B1: 10.10.30.11
+        B2: 10.10.30.12
+      binds:
+        - ./scripts:/gl3/scripts:ro
+        - ./captures:/captures
+        - ../haproxy:/gl3/haproxy:ro
+
+    haproxy2:
+      cmd: bash /gl3/haproxy/scripts/start-haproxy.sh
+      env:
+        ROLE: haproxy2
+        IP: 10.10.30.14/24
+        GW: 10.10.30.1
+        IFACE: eth1
+        ETAT: BACKUP
+        PRIORITE: "100"
+        PAIR_IP: 10.10.30.13
+        B1: 10.10.30.11
+        B2: 10.10.30.12
+      binds:
+        - ./scripts:/gl3/scripts:ro
+        - ./captures:/captures
+        - ../haproxy:/gl3/haproxy:ro
+
+  links:
+    - endpoints: ["fw:eth1", "sw:eth1"]            # trunk : VLAN 20, 30, 40, 99 étiquetés
+    - endpoints: ["edge:eth1", "sw:eth2"]          # VLAN 20
+    - endpoints: ["attaquant:eth1", "sw:eth3"]     # VLAN 20
+    - endpoints: ["wgsrv:eth1", "sw:eth4"]         # VLAN 30
+    - endpoints: ["broker1:eth1", "sw:eth5"]       # VLAN 30
+    - endpoints: ["broker2:eth1", "sw:eth6"]       # VLAN 30
+    - endpoints: ["haproxy1:eth1", "sw:eth7"]      # VLAN 30
+    - endpoints: ["haproxy2:eth1", "sw:eth8"]      # VLAN 30
+    - endpoints: ["admin:eth1", "sw:eth9"]         # VLAN 40
+    - endpoints: ["supervision:eth1", "sw:eth10"]  # VLAN 30
+    - endpoints: ["camera:eth1", "edge:eth2"]      # câble analogique (pas d'IP)

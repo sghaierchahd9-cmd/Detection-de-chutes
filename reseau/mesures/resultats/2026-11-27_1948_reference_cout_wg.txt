@@ -1,0 +1,4 @@
+Mesures du Fri Nov 27 07:48:20 PM CET 2026  passerelle 10.10.20.10 -> serveur WireGuard
+SANS tunnel (10.10.30.2)     ping moyen    0.245 ms | débit TCP  11152.5 Mbit/s | UDP 5M gigue/perte 0.130 ms / 55.16 %
+AVEC tunnel (10.10.100.2)    ping moyen    0.956 ms | débit TCP    295.1 Mbit/s | UDP 5M gigue/perte 
+Surcoût WireGuard : en-têtes +60 octets par paquet (IP+UDP+WireGuard), MTU 1420.

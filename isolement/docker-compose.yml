@@ -1,0 +1,30 @@
+# Agent Isolement (P4)
+#   cd isolement && docker compose up -d --build
+# Prérequis : le réseau gl3_net existe (broker de P6, ou HA de P5 : reseau/haproxy)
+services:
+  isolement:
+    build:
+      context: ..                    # racine du dépôt (pour copier Agent_skeleton)
+      dockerfile: isolement/Dockerfile
+    image: gl3/isolement:1.0
+    container_name: isolement
+    env_file:
+      - ../config/common.env         # partagé (P7)
+      - ../config/isolement.env      # le tien (copie de isolement.env.example)
+    volumes:
+      # Uniquement pour EXECUTEUR=docker (labo containerlab) : permet d'agir
+      # dans les conteneurs clab-gl3-fw et clab-gl3-sw. À retirer en production.
+      - /var/run/docker.sock:/var/run/docker.sock
+      - isolement_etat:/data         # garde la liste des isolés après redémarrage
+      - ../certs:/certs:ro           # certificats de P7 (mTLS)
+    ports:
+      - "8090:8090"                  # API de secours pour P3
+    networks: [gl3_net]
+    restart: unless-stopped
+
+volumes:
+  isolement_etat:
+
+networks:
+  gl3_net:
+    external: true

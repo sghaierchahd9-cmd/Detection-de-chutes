@@ -1,0 +1,104 @@
+#!/usr/sbin/nft -f
+# Pare-feu GL3 (P4) — équivalent des règles OPNsense, version Linux pour le labo.
+# Principe : TOUT est refusé, sauf les flux de la matrice (reseau/README.md §3).
+# Chaque refus est compté (compteurs nommés) et journalisé (préfixe GL3-).
+
+flush ruleset
+
+define IF_PASS = "eth1.20"     # VLAN 20 PASSERELLE
+define IF_SRV  = "eth1.30"     # VLAN 30 SERVEURS
+define IF_ADM  = "eth1.40"     # VLAN 40 ADMIN
+define IF_QUA  = "eth1.99"     # VLAN 99 QUARANTAINE
+define IF_WAN  = "eth0"        # vers Internet
+
+define EDGE    = 10.10.20.10   # passerelle edge (chambre 12)
+define WGSRV   = 10.10.30.2    # bout serveur du tunnel WireGuard (P5)
+define SUPERV  = 10.10.30.40   # Prometheus / Grafana (P7)
+define ADMIN   = 10.10.40.10   # PC d'administration
+define LAN     = 10.10.0.0/16
+
+table inet gl3 {
+
+    # IP mises en quarantaine par l'agent isolement (P3 -> P4)
+    set quarantaine {
+        type ipv4_addr
+        comment "equipements isoles"
+    }
+
+    # Flux de test de P5 (iperf3 + ping), VIDE par défaut (ouvert à la demande)
+    set iperf_autorise {
+        type ipv4_addr
+        comment "sources autorisees vers iperf3 du serveur WireGuard"
+    }
+
+    counter refus_entree   { comment "paquets refusés vers le pare-feu" }
+    counter refus_transit  { comment "paquets refusés entre zones" }
+    counter refus_quarantaine { comment "paquets bloqués (quarantaine)" }
+
+    chain input {
+        type filter hook input priority filter; policy drop;
+
+        iif "lo" accept
+        ip saddr @quarantaine counter name refus_quarantaine log prefix "GL3-QUARANTAINE " drop
+        iifname $IF_QUA counter name refus_quarantaine log prefix "GL3-QUARANTAINE " drop
+        ct state established,related accept
+        ct state invalid drop
+
+        icmp type echo-request limit rate 20/second accept
+
+        # F6 DNS (Unbound) depuis les VLAN internes
+        iifname { $IF_PASS, $IF_SRV, $IF_ADM } meta l4proto { tcp, udp } th dport 53 accept
+        # F7 DHCP (Kea) pour les VLAN passerelle et admin
+        iifname { $IF_PASS, $IF_ADM } udp dport 67 accept
+        # F9 administration du pare-feu
+        iifname $IF_ADM ip saddr $ADMIN tcp dport 22 accept
+
+        counter name refus_entree log prefix "GL3-REFUS-ENTREE " drop
+    }
+
+    chain forward {
+        type filter hook forward priority filter; policy drop;
+
+        # Quarantaine : rien n'entre, rien ne sort (même une connexion déjà ouverte)
+        ip saddr @quarantaine counter name refus_quarantaine log prefix "GL3-QUARANTAINE " drop
+        ip daddr @quarantaine counter name refus_quarantaine log prefix "GL3-QUARANTAINE " drop
+        iifname $IF_QUA counter name refus_quarantaine log prefix "GL3-QUARANTAINE " drop
+        oifname $IF_QUA counter name refus_quarantaine drop
+
+        ct state established,related accept
+        ct state invalid drop
+
+        # F1 passerelle -> serveur WireGuard : le tunnel chiffré qui porte l'alerte
+        iifname $IF_PASS oifname $IF_SRV ip saddr $EDGE ip daddr $WGSRV udp dport 51820 accept
+
+        # T1 tests de P5 : iperf3 + ping (uniquement si la source est dans @iperf_autorise)
+        iifname $IF_PASS oifname $IF_SRV ip saddr @iperf_autorise ip daddr $WGSRV meta l4proto { tcp, udp } th dport 5201 accept
+        iifname $IF_PASS oifname $IF_SRV ip saddr @iperf_autorise ip daddr $WGSRV icmp type echo-request accept
+
+        # F2 admin -> serveurs : SSH, API, Grafana, Prometheus, Alertmanager, stats HAProxy
+        iifname $IF_ADM oifname $IF_SRV ip saddr $ADMIN tcp dport { 22, 3000, 8000, 8404, 9090, 9093 } accept
+        # F3 admin -> passerelle : maintenance SSH
+        iifname $IF_ADM oifname $IF_PASS ip saddr $ADMIN ip daddr $EDGE tcp dport 22 accept
+
+        # F4 supervision -> passerelle : métriques (node exporter 9100, sonde de latence P5 9105)
+        iifname $IF_SRV oifname $IF_PASS ip saddr $SUPERV ip daddr $EDGE tcp dport { 9100, 9105 } accept
+
+        # F5 serveurs -> Internet : HTTPS (Telegram, API SMS) et SMTP de soumission
+        iifname $IF_SRV oifname $IF_WAN ip daddr != $LAN tcp dport { 443, 587 } accept
+        # F8 passerelle -> Internet : NTP (horloge juste = mesures de latence justes)
+        iifname $IF_PASS oifname $IF_WAN ip saddr $EDGE ip daddr != $LAN udp dport 123 accept
+
+        counter name refus_transit log prefix "GL3-REFUS-TRANSIT " drop
+    }
+
+    chain output {
+        type filter hook output priority filter; policy accept;
+    }
+}
+
+table ip gl3_nat {
+    chain postrouting {
+        type nat hook postrouting priority srcnat; policy accept;
+        oifname $IF_WAN masquerade
+    }
+}

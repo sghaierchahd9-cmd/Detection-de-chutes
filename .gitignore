@@ -9,3 +9,13 @@ __pycache__/
 .pytest_cache/
 *.db
 vision/*.png
+
+# --- Réseau P4 + P5 : secrets et fichiers générés, NE JAMAIS COMMITER
+reseau/wireguard/cles/
+reseau/wireguard/generated/
+reseau/haproxy/certs/
+reseau/containerlab/clab-gl3/
+reseau/containerlab/.gl3.clab.yml.bak
+reseau/containerlab/logs/suricata/*
+!reseau/containerlab/logs/suricata/.gitkeep
+reseau/containerlab/captures/*.pcap
