@@ -1,0 +1,23 @@
+{
+  "thr": 0.586,
+  "seeds": [
+    0
+  ],
+  "cooldown_s": 10.0,
+  "horizon_s": 2.0,
+  "sol_angle": 60.0,
+  "fps": 15,
+  "fenetre": 30,
+  "n_evenements": 96,
+  "comptage": {
+    "chute/0": 1,
+    "chute/1": 93,
+    "normale/0": 2
+  },
+  "videos_normales": 31,
+  "heures_normales_evaluees": 0.1387,
+  "fausses_alertes_normales_par_seed": {
+    "0": 2
+  },
+  "fausses_alertes_par_heure_moyenne": 14.42
+}

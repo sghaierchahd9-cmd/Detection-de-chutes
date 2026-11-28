@@ -221,3 +221,23 @@ class StreamingFeatures:
         if self.n_seen < self.lag + self.window_len:
             return None
         return np.stack(self._rows)
+    
+class FrameSubsampler:
+    """Version en direct de prepare.resample_indices : dit si l'image native courante est gardée."""
+    def __init__(self, cam_fps, target_fps=None):
+        target = CFG["target_fps"] if target_fps is None else target_fps
+        assert cam_fps >= target, "la caméra doit être au moins à la cadence cible"
+        self.ratio = cam_fps / target
+        self.n = -1          # numéro de la dernière image native reçue
+        self.k = 0           # indice de la prochaine image à garder
+
+    def keep(self):
+        """À appeler à chaque image native reçue. True si elle doit aller dans StreamingFeatures.update."""
+        self.n += 1
+        if self.n == int(np.round(self.k * self.ratio)):
+            self.k += 1
+            return True
+        return False
+
+    def reset(self):
+        self.n, self.k = -1, 0

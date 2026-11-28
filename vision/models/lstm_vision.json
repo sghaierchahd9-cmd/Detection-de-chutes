@@ -1,0 +1,20 @@
+{
+  "F": 7,
+  "T": 30,
+  "hidden": 32,
+  "threshold": 0.5863105654716492,
+  "add_missing_flag": false,
+  "features": [
+    "trunk_angle",
+    "head_hip",
+    "hip_y",
+    "bbox_ratio",
+    "d_trunk_angle",
+    "d_head_hip",
+    "d_hip_y"
+  ],
+  "target_fps": 15,
+  "smooth_s": 0.1,
+  "n_epochs": 15,
+  "pw_power": 0.5
+}

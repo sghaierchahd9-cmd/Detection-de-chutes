@@ -13,6 +13,10 @@ Toute modification de ce fichier se discute à deux, puis `windows.npz` et le mo
 - **15 images par seconde** (`target_fps`). 30 images = 2 secondes.
 - Hors ligne : rééchantillonnage avec `prepare.resample_indices`.
 - **Agent : sous-échantillonner le flux à 15 fps AVANT d'appeler `StreamingFeatures.update`.**
+- **Règle de sous-échantillonnage** : on **sélectionne** des images natives (jamais de moyenne ni d'interpolation). L'image native numéro `n` (compteur depuis 0 au démarrage du flux) est gardée si et seulement si `n = round(k × fps_caméra / 15)` pour un entier `k ≥ 0`. C'est exactement ce que calcule `prepare.resample_indices`.
+  - 30 fps → 15 fps : une image sur deux. 25 fps → 15 fps : pas irrégulier (images 0, 2, 3, 5, 7, 8…). Ne pas coder « une image sur N » à la main.
+  - L'agent utilise l'outil partagé (`features.FrameSubsampler`, à côté de `StreamingFeatures`) ; il ne réécrit pas la règle. `fps_caméra` doit être ≥ 15.
+  - Vérification : `test_coherence.py` compare `FrameSubsampler` à `resample_indices` pour plusieurs cadences.
 
 ## 3. Indicateurs (l'ordre compte, un décalage casse le modèle sans message d'erreur)
 Source unique : `features.ALL_FEATURES` (jamais recopier la liste à la main).
@@ -37,7 +41,9 @@ Source unique : `features.ALL_FEATURES` (jamais recopier la liste à la main).
 - Les NaN sont **conservés** dans `windows.npz`.
 
 ## 5. Traitement avant le modèle (à appliquer à l'identique en production)
-- **Standardisation** : moyenne et écart-type par indicateur, calculés sur le **train seulement**, sauvegardés (`models/standardizer.json`) et rechargés par l'agent (`data_utils.Standardizer`).
+- **Standardisation** : moyenne et écart-type par indicateur, calculés sur le **train seulement** (`data_utils.Standardizer`).
+  - Pendant l'**évaluation** (leave-one-scene-out), un standardiseur est ajusté **par fold** et n'est jamais sauvegardé.
+  - Pour le **modèle final** (celui de l'agent), le standardiseur est ajusté sur exactement les données d'entraînement de ce modèle et sauvegardé **avec lui** : `models/standardizer.json`.
 - **NaN** : remplacés par 0 **après** standardisation. Indicateur de valeur manquante en option (`add_missing_flag`) ; si activé, la forme d'entrée devient (30, 14) et ce contrat est mis à jour.
 - On **ne supprime pas** les fenêtres à NaN élevé (on retirerait surtout des chutes de Home_02).
 
@@ -46,11 +52,11 @@ Source unique : `features.ALL_FEATURES` (jamais recopier la liste à la main).
 predict(fenetre)  ->  confiance entre 0 et 1
 ```
 - `fenetre` : tableau **brut** (30, 7) tel que renvoyé par `StreamingFeatures.window()` (non standardisé, avec NaN).
-- Le modèle exporté contient lui-même la standardisation et le remplacement des NaN.
+- Le modèle exporté inclut la standardisation et le remplacement des NaN : `predict` reçoit la fenêtre brute et fait tout lui-même. `standardizer.json` est chargé par `predict`, pas par l'agent.
 - Le **seuil de décision** est choisi sur la validation (par vidéo ou scène), puis fixé avec le modèle : `model/threshold.json`.
 
 ## 7. Protocole d'évaluation (commun à la baseline et au LSTM)
-- Découpage figé : **`splits/split_scenes.json`** (créé par A avec `make_splits.py`, **intouchable** ensuite).
+- Découpage figé : **`splits/split_scenes.json`** (créé par A avec `make_split.py`, **intouchable** ensuite).
 - Leave-one-scene-out sur 4 scènes ; validation interne **par vidéo**, jamais par fenêtre.
 - Mesures : P / R / F1 par fenêtre ; chutes détectées /96 ; vidéos normales avec au moins une alerte /31 (`data_utils.protocol_metrics`). Évaluer aussi par scène, Home_02 à part.
 - Test externe : UR Fall (70 séquences, niveau séquence), seuils figés, **jamais utilisé pour régler**.
@@ -66,6 +72,6 @@ Baseline : S1 = 50, S2 = −0,5, S3 = 50.
 - [ ] `k_gap_s` = 0,12 s
 - [ ] ordre des 7 indicateurs = `features.ALL_FEATURES`
 - [ ] forme (30, 7), étiquettes 0 / 1 / −1
-- [ ] cadence 15 fps
+- [ ] cadence 15 fps, règle de sous-échantillonnage (§2)
+- [ ] standardiseur final sauvegardé avec le modèle (§5)
 - [ ] où tourne l'agent (PC, Raspberry Pi, passerelle) : ______
-
