@@ -3,14 +3,7 @@ data_utils.py : outils pour entraîner et évaluer le modèle avec le MÊME prot
 
     from data_utils import load_windows, load_splits, fold_indices, Standardizer, class_weights, protocol_metrics
 
-    data  = load_windows("windows.npz")
-    split = load_splits("splits/split_scenes.json")
-    for fold in split["folds"]:
-        idx = fold_indices(data, split, fold["test_scene"])      # idx["train"], idx["val"], idx["test"]
-        std = Standardizer().fit(data["X"][idx["train"]])        # statistiques calculées sur le TRAIN seulement
-        Xtr = std.transform(data["X"][idx["train"]])             # NaN -> 0 après standardisation
-        ...
-        res = protocol_metrics(pred_bool, data["y"][idx["test"]], data["vid"][idx["test"]])
+   
 """
 import json
 import warnings
@@ -37,7 +30,6 @@ def load_splits(path="splits/split_scenes.json"):
 
 
 def fold_indices(data, split, test_scene):
-    """Indices des fenêtres train / val / test pour un fold LOSO. Les ambiguës (y = -1) sont exclues partout."""
     fold = next(f for f in split["folds"] if f["test_scene"] == test_scene)
     keep = data["y"] >= 0
     pick = lambda vids: np.where(np.isin(data["vid"], vids) & keep)[0]
@@ -45,7 +37,6 @@ def fold_indices(data, split, test_scene):
 
 
 class Standardizer:
-    """Moyenne / écart-type PAR INDICATEUR, calculés sur le train seulement, sauvegardés et réutilisés par l'agent."""
 
     def __init__(self, mean=None, std=None, names=None):
         self.mean, self.std, self.names = mean, std, names

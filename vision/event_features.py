@@ -1,8 +1,4 @@
-"""
-event_features.py : mesures d'une alerte, calculées de la MÊME façon à l'export (pour P2) et dans l'agent.
-Les 3 premiers champs portent les noms du CONTRAT MQTT v1.0 (section 4.1) ; les "extra_" n'en font pas partie.
-X : (T15, 7) indicateurs de la vidéo (ordre ALL_FEATURES), e0 : indice de l'image où la fenêtre se termine (décision).
-"""
+
 import numpy as np
 from features import ALL_FEATURES
 

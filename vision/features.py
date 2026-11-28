@@ -1,13 +1,6 @@
 """
-features.py : SOURCE UNIQUE des calculs d'indicateurs.
+ SOURCE UNIQUE des calculs d'indicateurs.
 
-Importé par les scripts d'entraînement (partie A) ET par l'Agent Vision (partie B),
-pour éviter le décalage entraînement / production (train/serve skew).
-
-Règle d'or : tout ce qui est calculé à l'image t n'utilise que les images <= t (causal).
-
-Chaîne : load_keypoints -> mask_visibility -> ffill_causal -> torso_points / frame_features
-(load_clean enchaîne les trois premières étapes).
 """
 import warnings
 from collections import deque

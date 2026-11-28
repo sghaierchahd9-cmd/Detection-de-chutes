@@ -7,10 +7,9 @@ from pathlib import Path
 from features import CFG, ALL_FEATURES, load_clean, compute_features
 from prepare import resample_indices, frame_labels
 
-# --- À ADAPTER : copie ces deux lignes depuis ton plot_check.py ---
-DATA = Path("fall_keypoints")                    # dossier des .npy
-MD_PATH = Path("fall_keypoints/metadata.csv")    # chemin de metadata.csv
-# -----------------------------------------------------------------
+DATA = Path("fall_keypoints")                    
+MD_PATH = Path("fall_keypoints/metadata.csv")    
+
 
 ap = argparse.ArgumentParser()
 ap.add_argument("--dataset", required=True, help="valeur de la colonne dataset (ex : urfall)")
@@ -21,7 +20,6 @@ OUT = Path(args.out)
 OUT.mkdir(exist_ok=True)
 
 FPS = CFG["target_fps"]
-# Pas de valeur par défaut : si smooth_s ou speed_lag_s manquent dans config.yaml, on veut une erreur.
 print(f"dataset = {args.dataset} | sortie = {OUT} | fps cible = {FPS} | "
       f"smooth_s = {CFG['smooth_s']} | lag_s = {CFG['speed_lag_s']} | k_gap_s = {CFG['k_gap_s']}")
 

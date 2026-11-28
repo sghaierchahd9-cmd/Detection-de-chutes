@@ -1,19 +1,4 @@
-"""
-export_p2.py (v3) : livrables pour P2 (Vérification). Le LSTM n'est PAS modifié.
 
-Deux tables, à ne jamais confondre :
-  - events_lstm.csv        les alertes réelles du LSTM (probabilités hors échantillon, LOSO), au seuil de
-                           production. C'est CE QUE P2 RECEVRA EN VRAI : seule table d'évaluation.
-  - events_complement.csv  négatifs échantillonnés dans les vidéos normales (les "presque alertes" : fenêtres
-                           à plus forte probabilité restées sous le seuil). Pour ENTRAÎNER seulement.
-Plus :
-  - duree_videos.csv       durée évaluée par vidéo (fausses alertes / heure)
-  - meta_export_P2.json    paramètres, comptages, fausses alertes / heure, chutes détectées
-
-Usage :
-  python export_p2.py                                  # thr 0.586, graine 0, 5 négatifs / vidéo normale
-  python export_p2.py --seeds 0 1 2 3 4 --n-neg 5
-"""
 import argparse
 import json
 import re

@@ -1,6 +1,6 @@
-"""Diagnostic UR Fall : DIAGNOSTIC SEULEMENT, aucun seuil n'est modifie.
+"""
+Diagnostic UR Fall .
 
-Usage : python diag_ur.py            (depuis le dossier qui contient featuresUR15/)
 """
 import glob
 import warnings
@@ -13,7 +13,6 @@ W, STEP, WARM, FPS = 30, 5, 6, 15
 
 
 def scores(w):
-    """Memes 3 scores que baseline.py : (pic vitesse tronc, min vitesse tete-hanche, angle fin)."""
     return (np.nanmax(w[:, 4]), np.nanmin(w[:, 5]), np.nanmean(w[-10:, 0]))
 
 
@@ -30,14 +29,12 @@ for f in sorted(glob.glob("featuresUR15/*.npz")):
 
 
 def cond(sc):
-    """Matrice booleenne (n_fenetres, 3) : chaque condition de la regle prise seule."""
     return np.stack([sc[:, 0] > S1, sc[:, 1] < S2, sc[:, 2] > S3], axis=1)
 
 
 falls = [s for s in seqs if s[1]]
 adls = [s for s in seqs if not s[1]]
 
-# ------------------------------------------------------------------ 1. ADL qui declenchent
 print(f"Seuils : S1>{S1}  S2<{S2}  S3>{S3}   (sequences avec >=1 fenetre complete)\n")
 print("1) ADL AVEC FAUSSE ALERTE")
 print(f"{'sequence':28s} {'alertes':>9s} {'1ere (s)':>9s}   meilleure fenetre (s1, s2, s3)")
@@ -55,7 +52,6 @@ for vid, _, sc, st in adls:
           f"({sc[best,0]:.0f}, {sc[best,1]:.2f}, {sc[best,2]:.0f})")
 print(f"-> {n_fa}/{len(adls)} ADL avec alerte\n")
 
-# ------------------------------------------------------------------ 2. quelle condition est permissive
 print("2) % DE SEQUENCES OU CHAQUE CONDITION EST VRAIE AU MOINS UNE FOIS (condition seule)")
 names = ["S1 vitesse tronc", "S2 tete->hanche", "S3 angle couche"]
 print(f"{'':20s} {'chutes':>8s} {'ADL':>8s}")
@@ -68,7 +64,6 @@ a_ = np.mean([cond(s[2]).all(axis=1).any() for s in adls]) if adls else np.nan
 print(f"{'LES 3 ENSEMBLE':20s} {f_:8.0%} {a_:8.0%}\n")
 print("   Une condition vraie chez ~100% des ADL ne filtre rien.\n")
 
-# ------------------------------------------------------------------ 3. distribution des scores par sequence
 print("3) SCORE EXTREME PAR SEQUENCE (p10 / mediane / p90)")
 print(f"{'':20s} {'chutes':>26s}   {'ADL':>26s}")
 for k, (nm, fn) in enumerate(zip(names, (np.nanmax, np.nanmin, np.nanmax))):

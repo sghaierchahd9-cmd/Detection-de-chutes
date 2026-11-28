@@ -1,14 +1,4 @@
-"""
- fixe k (images de recopie max) .
 
-Garder la dernière pose pendant k images commet une erreur égale à
-|angle(t) - angle(t - k)|. On la mesure pendant les chutes Le2i annotées,
-sur les images valides (sans remplissage), pour k = 1..12.
-
-Règle fixée AVANT les chiffres :
-  k retenu = plus grand k (en partant de 1) dont la MÉDIANE de l'erreur reste <= SEUIL_DEG.
-  Le p90 est affiché à titre indicatif, il ne décide pas.
-"""
 from pathlib import Path
 
 import numpy as np

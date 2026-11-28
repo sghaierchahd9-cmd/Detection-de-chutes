@@ -1,7 +1,4 @@
-"""
-diagnostic_fa.py : qui déclenche les fausses alertes ? + effet d'une règle de persistance (k fenêtres consécutives).
-Usage : python diagnostic_fa.py --thr 0.8 --seeds 0 1 2 3 4
-"""
+
 import argparse
 from argparse import Namespace
 import numpy as np

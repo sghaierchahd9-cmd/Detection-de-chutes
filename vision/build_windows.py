@@ -2,8 +2,8 @@ import argparse, glob, numpy as np, yaml
 from features import ALL_FEATURES, N_FEATURES
 
 ap = argparse.ArgumentParser()
-ap.add_argument("--features-dir", default="features15")        # dossier des .npz de build_features.py
-ap.add_argument("--out", default="windows.npz")                # ex : windows_s01.npz, windowsUR.npz
+ap.add_argument("--features-dir", default="features15")       
+ap.add_argument("--out", default="windows.npz")               
 args = ap.parse_args()
 
 cfg = yaml.safe_load(open("config.yaml"))

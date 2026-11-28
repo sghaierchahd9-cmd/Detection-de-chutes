@@ -1,18 +1,6 @@
 """
-eval_urfall_lstm.py : test EXTERNE du LSTM final sur UR Fall (niveau séquence, aucune annotation d'images).
-Le modèle exporté (models/) est entraîné sur Le2i seulement. Le seuil est FIGÉ : rien n'est réglé sur UR Fall.
+test EXTERNE du LSTM final sur UR Fall (niveau séquence, aucune annotation d'images).
 
-Mêmes fenêtres que eval_ur.py (30 images, pas 5, warmup 6) pour comparer à la baseline.
-Séquence "avec alerte" = au moins une fenêtre avec confiance >= seuil.
-
-Sorties :
-  - affichage comparable à eval_ur.py (strict / évaluables)
-  - urfall_sequences.csv   une ligne par séquence (confiance max, alerte, courte ou non)
-  - events_urfall.csv      événements au même format que events_lstm.csv (source = urfall)
-                           label = 0 : fausse alerte SÛRE (séquence normale)
-                           label = -1 : séquence de chute, événement non annoté -> à NE PAS utiliser comme étiquette
-
-Usage : python eval_urfall_lstm.py --model-dir models --thr 0.586
 """
 import argparse
 import glob

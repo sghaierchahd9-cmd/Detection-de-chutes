@@ -1,12 +1,6 @@
 """
 Génère splits/split_scenes.json : le découpage FIGÉ du projet .
 
-Protocole : leave-one-scene-out (LOSO). Pour chaque scène laissée de côté (test), les vidéos des
-autres scènes sont réparties en train et validation interne. La validation est découpée PAR VIDÉO
-(jamais par fenêtre : les fenêtres voisines se chevauchent sur 25 images sur 30), de façon stratifiée
-(chutes / normales), avec une graine fixe.
-
-Usage : python make_splits.py windows.npz [--out splits/split_scenes.json] [--seed 0] [--val-frac 0.2]
 """
 import argparse
 import json

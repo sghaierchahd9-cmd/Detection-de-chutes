@@ -1,8 +1,7 @@
 """
-fa_rate.py : fausses alertes par heure du LSTM, à partir des probabilités HORS ÉCHANTILLON du LOSO.
+ fausses alertes par heure du LSTM
 
-Usage :
-    python fa_rate.py --seeds 0 1 2 3 4 --thr 0.8 --cooldown 10
+
 """
 import argparse
 from argparse import Namespace
