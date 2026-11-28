@@ -2,6 +2,7 @@ config/*.env
 !config/common.env
 certs/*
 !certs/.gitkeep
+supervision/.env
 models/*
 !models/.gitkeep
 __pycache__/
