@@ -26,7 +26,7 @@ class LSTMDetector(nn.Module):
 
 
 class LSTMModel:
-    """Même interface que FakeModel : predict(fenetre) -> confiance dans [0, 1]."""
+    """Prédit la confiance dans [0, 1] à partir d'une fenêtre brute (30, 7)."""
 
     def __init__(self, model_dir="models"):
         d = Path(model_dir)
