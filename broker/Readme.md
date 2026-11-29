@@ -40,6 +40,8 @@ Mosquitto ne démarre pas si les certificats requis manquent ou sont invalides. 
 
 ## Contrôles d’accès
 
+Le niveau `debug` est activé pour que P3 puisse reconnaître les publications refusées par l’ACL (`Denied PUBLISH`). Il journalise aussi les échanges MQTT détaillés : configurez une rotation et une rétention des journaux adaptées à la charge avant un déploiement durable.
+
 - `vision_chNN` publie seulement sur `site/chambreNN/chute` et `agents/vision_chNN/#`, et ne lit aucun topic.
 - Les droits des autres agents suivent le tableau ACL de [`../CONTRAT_MQTT.md`](../CONTRAT_MQTT.md).
 - Les publications ou lectures hors ACL sont refusées par Mosquitto.
