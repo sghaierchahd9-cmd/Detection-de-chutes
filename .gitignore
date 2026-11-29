@@ -11,6 +11,8 @@ __pycache__/
 *.db
 comm/*.sqlite*
 vision/*.png
+securite/donnees/variables_normal_grouped.csv
+securite/donnees/variables_attaques_grouped.csv
 
 # --- Réseau P4 + P5 : secrets et fichiers générés, NE JAMAIS COMMITER
 reseau/wireguard/cles/

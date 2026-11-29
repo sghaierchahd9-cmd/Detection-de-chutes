@@ -1,37 +1,41 @@
-# P3 — Agent de sécurité
+# P3 - Agent de sécurité
 
 ## Fonctionnement
 
-`agent_securite.py` s'abonne à `site/#` et `agents/#`, conformément aux ACL du broker. Il inspecte les messages JSON décodés par `BaseAgent` et signale :
+`agent_securite.py` conserve les contrôles explicables et charge l’Isolation Forest `modele/isolation_forest.joblib` au démarrage. Il observe `site/#` et `agents/#`, vérifie les champs MQTT communs, la cohérence source/topic et la taille des messages, et détecte les floods. Le topic `site/{chambre}/notification` publié par `comm` fait partie des topics autorisés.
 
-- les messages dont les champs communs du contrat sont absents ou invalides ;
-- une incohérence entre l'agent indiqué dans `source` et le topic utilisé ;
-- les charges utiles estimées au-dessus de 4 096 octets ;
-- un volume d'au moins 10 messages par source sur une fenêtre de 10 secondes.
+Toutes les 10 secondes, le modèle calcule les variables par source (`messages_par_s`, `taille_moyenne`, `nb_canaux`, `regularite`). Les messages `status` retained sont exclus, comme dans l’extracteur des captures. Le modèle ne publie pas une alerte sur une anomalie isolée : chaque fenêtre anormale augmente un score de risque, qui décroît avec une demi-vie de 60 secondes. Les seuils par défaut sont 0,5 pour l’alerte et 0,8 pour l’isolement. Les reconnexions rapides sont comptées séparément à partir du journal Mosquitto : seuils par défaut de 5 et 20 connexions sur 10 secondes.
 
-Sur les trois captures etiquetees normales, le maximum par source sur une fenetre glissante de 10 secondes est de 4 messages. Le seuil d'alerte reste provisoirement a 10 (marge observee de 2,5 fois). Ce seuil ne garantit pas un faible taux de faux positifs pour d'autres durees ou profils. Le seuil d'isolement de 50 n'a pas ete valide sur des donnees d'attaque. Il faudra recalibrer les deux seuils apres une capture de labo assez longue couvrant du trafic normal et des attaques annotees. Un ordre d'isolement n'est envisage qu'a partir de 50 messages sur cette fenetre, sur un topic coherent avec la source et pour un equipement present dans l'inventaire P4. Les alertes simples ne declenchent pas d'isolement.
+L’isolement automatique reste désactivé par défaut (`AUTORISER_ISOLEMENT=0`). Les seuils de flood et de reconnexion qui marquent un niveau `isolement` ne transmettent aucun ordre tant que cette option reste désactivée. P4 vérifie ensuite que l’équipement figure dans son inventaire. Une isolation de la passerelle `10.10.20.10` peut couper tous les agents Vision hébergés dessus.
 
-Les alertes partent sur `securite/alerte`. L'ordre P4 utilise `securite/isolement`. Le score publié est un indice heuristique de sévérité, pas une probabilité calibrée.
+Les ordres MQTT sont publiés sur `securite/isolement`. Si le broker est indisponible, P3 peut appeler la route `/isoler` de l’API P4 lorsque `ISOLEMENT_API_URL` et `ISOLEMENT_API_TOKEN` sont configurés. Le score transmis est un indice de risque heuristique, pas une probabilité calibrée.
 
-## Garde-fous d'isolement
+## Evaluation actuelle
 
-L'émission des ordres est désactivée par défaut. Pour l'activer après validation dans le labo, définir `AUTORISER_ISOLEMENT=1` dans `config/securite.env`. P4 utilise `EXECUTEUR=dryrun` par défaut ; le choix d'un exécuteur réseau actif doit être fait séparément par son responsable.
+Le modèle a été réentraîné avec séparation par capture : `normal_1ch_calme`, `normal_8ch_actif` et `normal_sans_fond` pour l’entraînement, puis `normal_3ch` comme capture normale tenue à l’écart. Sur ce holdout, 22 fenêtres sur 1 240 ont été classées comme anomalies (1,77 %). Sur les captures d’attaque utilisables, 7/7 fenêtres `canal_interdit` et 2/2 fenêtres `flood_messages` ont été détectées. Ces effectifs sont petits et ne démontrent pas les performances en production.
 
-Si le broker est indisponible, P3 peut appeler l'API de secours P4 lorsque `ISOLEMENT_API_URL` et `ISOLEMENT_API_TOKEN` sont configurés. Le jeton doit correspondre à celui de `config/isolement.env`.
+La capture `connexions_multiples` n’est pas évaluable par le modèle : sa variable `regularite` est absente dans la seule fenêtre d’attaque exploitable. P3 compte désormais les connexions authentifiées depuis les logs Mosquitto pour traiter ce cas séparément. Il faudra encore valider cette règle avec une capture de broker représentative. Les scans de ports dépendent de Suricata ; l’équipement est résolu depuis l’IP de destination et l’inventaire P4.
+
+Le rapport reproductible se trouve dans `modele/rapport_validation.json`. Le modèle est chargé par le Dockerfile dans `/app/modele/isolation_forest.joblib`. Si le fichier manque ou contient des variables non observables en direct, P3 consigne un avertissement et continue avec ses règles explicables. `SECURITE_MODELE_ACTIF=0` désactive volontairement le modèle.
+
+## Réentraîner et reproduire
+
+L’extracteur garde le nom de chaque capture dans une colonne `scenario`. L’entraîneur exige cette colonne et réserve des captures entières à la validation afin d’éviter de répartir des fenêtres voisines entre entraînement et test.
+
+Depuis la racine du dépôt :
+
+```powershell
+python securite/entrainement/extraire_variables.py securite/donnees/normal_1ch_calme.csv securite/donnees/normal_3ch.csv securite/donnees/normal_8ch_actif.csv securite/donnees/normal_sans_fond.csv --attaques securite/donnees/attaques.csv --sortie securite/donnees/variables_normal_grouped.csv
+python securite/entrainement/extraire_variables.py securite/donnees/test_canal.csv securite/donnees/test_canal2.csv securite/donnees/test_connexions.csv securite/donnees/test_flood.csv securite/donnees/test_flood2.csv --attaques securite/donnees/attaques.csv --sortie securite/donnees/variables_attaques_grouped.csv
+python securite/entrainement/entrainer_modele.py --normal securite/donnees/variables_normal_grouped.csv --attaques securite/donnees/variables_attaques_grouped.csv --contamination 0.02 --sortie-dir securite/modele
+```
+
+Le CSV normal doit avoir au moins deux captures et 20 fenêtres exploitables. Toute attaque dont les variables requises sont absentes est rapportée comme non évaluable, plutôt que comptée comme détectée ou ignorée silencieusement. Pour ajouter `nb_connexions` au modèle, il faudra d’abord l’enregistrer réellement dans les CSV ; les captures actuelles contiennent cette colonne vide.
 
 ## Déploiement
 
-1. Générer les certificats si nécessaire avec `python broker/generate_certs.py`.
-2. Copier `config/securite.env.example` vers `config/securite.env`, puis régler le broker et le jeton API.
-3. Vérifier que l'ACL générée contient bien le compte `securite` et que le réseau Docker `gl3_net` existe.
-4. Depuis `securite/`, lancer `docker compose up --build -d`.
+1. Copier `config/securite.env.example` vers `config/securite.env` et vérifier les chemins des certificats, le broker et le jeton P4.
+2. Vérifier l’ACL `securite`, l’inventaire P4 et le réseau Docker `gl3_net`.
+3. Depuis `securite/`, lancer `docker compose up --build -d`.
 
-Le conteneur P3 monte les certificats et le registre P4 en lecture seule, ainsi que les journaux Mosquitto et Suricata en lecture seule. Il ne monte jamais le socket Docker.
-
-## Limites des données disponibles
-
-Le script `entrainement/etiqueter_evenements.py` assemble les captures et le journal `attaques.csv` dans `donnees/evenements_etiquetes.csv`. Il n'étiquette une attaque que si l'heure et la source correspondent à un intervalle consigné ; les autres lignes de test restent `non_etiquete`. Le jeu dérivé contient actuellement 2 231 lignes `normal`, 11 `canal_interdit`, 684 `non_etiquete` et aucune observation `flood_messages` correspondante : la capture `test_flood.csv` s'arrête avant l'intervalle de flood enregistré. Les 11 positifs ne suffisent pas pour entraîner ou valider un modèle de façon fiable. L'agent applique donc des règles explicables et ne prétend pas être un modèle entraîné. Pour enrichir les données, il faudra enregistrer une nouvelle capture pendant les simulations autorisées en labo isolé.
-
-P3 lit aussi, en lecture seule, les journaux Mosquitto et le fichier `eve.json` de Suricata. Les refus de publication visibles dans les journaux Mosquitto et les événements `alert` de Suricata deviennent des messages `securite/alerte`. Avec `use_identity_as_username true`, l'identité présentée par le client TLS est reprise comme nom d'utilisateur Mosquitto ; le contenu exact du journal dépend de la version/configuration du broker. Le parseur conserve donc l'extrait et marque les champs client/topic inconnus quand ils ne sont pas présents.
-
-Les configurations HA et containerlab écrivent les journaux broker dans `reseau/containerlab/logs/mosquitto/`. Le broker autonome écrit dans `reseau/containerlab/logs/mosquitto/solo/`. P3 monte ces journaux et `reseau/containerlab/logs/suricata/` en lecture seule. Suricata doit être démarré avec sa sortie `eve.json` à cet emplacement. À son démarrage, P3 se place à la fin des fichiers existants et ne traite que les nouvelles lignes, puis reprend après rotation/troncature.
+Le conteneur monte les certificats, l’inventaire et les journaux Mosquitto/Suricata en lecture seule. Il ne monte pas le socket Docker. Le compte P3 doit pouvoir lire les journaux montés.

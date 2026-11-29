@@ -14,6 +14,9 @@ from pathlib import Path
 from urllib.error import URLError
 from urllib.request import Request, urlopen
 
+import joblib
+import numpy as np
+
 SKELETON_DIR = Path(os.getenv(
     "SKELETON_DIR", str(Path(__file__).resolve().parents[1] / "Agent_skeleton")
 ))
@@ -25,19 +28,37 @@ from base_agent import BaseAgent
 FENETRE_S = float(os.getenv("SECURITE_FENETRE_S", "10"))
 SEUIL_ALERTE_MESSAGES = int(os.getenv("SECURITE_SEUIL_MESSAGES", "10"))
 SEUIL_ISOLEMENT_MESSAGES = int(os.getenv("SECURITE_SEUIL_ISOLEMENT", "50"))
+SEUIL_CONNEXIONS = int(os.getenv("SECURITE_SEUIL_CONNEXIONS", "5"))
+SEUIL_ISOLEMENT_CONNEXIONS = int(os.getenv("SECURITE_SEUIL_ISOLEMENT_CONNEXIONS", "20"))
 SEUIL_TAILLE_OCTETS = int(os.getenv("SECURITE_TAILLE_MAX_OCTETS", "4096"))
 REFRACTAIRE_S = float(os.getenv("SECURITE_REFRACTAIRE_S", "30"))
 MOSQUITTO_LOG_DIR = Path(os.getenv("MOSQUITTO_LOG_DIR", "/logs/mosquitto"))
 SURICATA_EVE_PATH = Path(os.getenv("SURICATA_EVE_PATH", "/logs/suricata/eve.json"))
 AUTORISER_ISOLEMENT = os.getenv("AUTORISER_ISOLEMENT", "0") == "1"
+MODELE_PATH = Path(os.getenv(
+    "SECURITE_MODELE_PATH", str(Path(__file__).resolve().parent / "modele" / "isolation_forest.joblib")
+)).expanduser()
+MODELE_ACTIF = os.getenv("SECURITE_MODELE_ACTIF", "1") == "1"
+HAUSSE_RISQUE = float(os.getenv("SECURITE_HAUSSE_RISQUE", "0.3"))
+DEMI_VIE_RISQUE_S = float(os.getenv("SECURITE_DEMI_VIE_RISQUE_S", "60"))
+SEUIL_RISQUE_ALERTE = float(os.getenv("SECURITE_SEUIL_RISQUE_ALERTE", "0.5"))
+SEUIL_RISQUE_ISOLEMENT = float(os.getenv("SECURITE_SEUIL_RISQUE_ISOLEMENT", "0.8"))
 INVENTAIRE_PATH = Path(os.getenv(
     "INVENTAIRE_ISOLEMENT", str(Path(__file__).resolve().parents[1] / "isolement" / "inventaire.json")
 ))
 AGENTS_FIXES = {"verif", "comm", "securite", "isolement", "supervision"}
 if (FENETRE_S <= 0 or SEUIL_ALERTE_MESSAGES <= 0
         or SEUIL_ISOLEMENT_MESSAGES < SEUIL_ALERTE_MESSAGES
+        or SEUIL_CONNEXIONS <= 0 or SEUIL_ISOLEMENT_CONNEXIONS < SEUIL_CONNEXIONS
         or SEUIL_TAILLE_OCTETS <= 0 or REFRACTAIRE_S < 0):
     raise ValueError("configuration SECURITE_* invalide")
+if (HAUSSE_RISQUE <= 0 or DEMI_VIE_RISQUE_S <= 0
+        or not 0 < SEUIL_RISQUE_ALERTE < SEUIL_RISQUE_ISOLEMENT <= 1):
+    raise ValueError("configuration du score de risque invalide")
+
+VARIABLES_DISPONIBLES = {
+    "messages_par_s", "taille_moyenne", "nb_canaux", "regularite",
+}
 
 
 def topic_autorise(source, topic):
@@ -55,6 +76,7 @@ def topic_autorise(source, topic):
                 or topic.startswith("agents/verif/"))
     if source == "comm":
         return (re.fullmatch(r"site/chambre[0-9]{2,}/annulation", topic) is not None
+                or re.fullmatch(r"site/chambre[0-9]{2,}/notification", topic) is not None
                 or topic.startswith("agents/comm/"))
     if source == "securite":
         return (topic in ("securite/alerte", "securite/isolement")
@@ -72,11 +94,16 @@ class SecurityAgent(BaseAgent):
         super().__init__("securite")
         self._lock = threading.Lock()
         self._trafic = defaultdict(deque)
+        self._observations = defaultdict(deque)
+        self._connexions = defaultdict(deque)
         self._violations = defaultdict(deque)
         self._derniere_alerte = {}
         self._ordres_isolation_emis = set()
         self._equipements = self._charger_inventaire()
         self._threads_journaux = []
+        self._modele = None
+        self._variables_modele = []
+        self._scores_risque = {}
 
     @staticmethod
     def _charger_inventaire():
@@ -87,6 +114,7 @@ class SecurityAgent(BaseAgent):
             return {}
 
     def setup(self):
+        self._charger_modele()
         if not self._equipements:
             self.log.warning("inventaire P4 absent ou vide : aucun équipement ne pourra être isolé")
         self.subscribe("site/#", self._sur_message, qos=1)
@@ -96,6 +124,27 @@ class SecurityAgent(BaseAgent):
             "surveillance MQTT active; fenêtre=%.1fs, seuil alerte=%d, seuil isolement=%d, isolement_auto=%s",
             FENETRE_S, SEUIL_ALERTE_MESSAGES, SEUIL_ISOLEMENT_MESSAGES, AUTORISER_ISOLEMENT,
         )
+
+    def _charger_modele(self):
+        if not MODELE_ACTIF:
+            self.log.info("modele P3 desactive; regles explicables actives")
+            return
+        try:
+            bundle = joblib.load(MODELE_PATH)
+            modele = bundle.get("modele")
+            variables = bundle.get("variables", [])
+            if modele is None or not variables:
+                raise ValueError("artefact sans cles modele/variables")
+            non_supportees = sorted(set(variables) - VARIABLES_DISPONIBLES)
+            if non_supportees:
+                raise ValueError(f"variables non observables en direct: {non_supportees}")
+            self._modele = modele
+            self._variables_modele = list(variables)
+            self.log.info("Isolation Forest charge : %s (variables=%s)", MODELE_PATH, variables)
+        except FileNotFoundError:
+            self.log.warning("modele P3 absent (%s): regles explicables seules", MODELE_PATH)
+        except Exception as exc:
+            self.log.error("modele P3 inutilisable (%s): %s; regles explicables seules", MODELE_PATH, exc)
 
     def _suivre_journaux(self):
         """Suit les fichiers de sécurité montés en lecture seule dans le conteneur."""
@@ -132,7 +181,7 @@ class SecurityAgent(BaseAgent):
                             break
                         position = journal.tell()
                         try:
-                            callback(ligne.rstrip("\\r\\n"))
+                            callback(ligne.rstrip("\r\n"))
                         except Exception:
                             self.log.exception("ligne invalide dans %s", chemin)
             except FileNotFoundError:
@@ -143,9 +192,32 @@ class SecurityAgent(BaseAgent):
 
     def _sur_ligne_mosquitto(self, ligne):
         # Avec use_identity_as_username, l'identité TLS (CN) devient le username.
+        if re.search(r"New client connected", ligne, re.I):
+            identity = re.search(r"\bu['\"]([^'\"]+)", ligne, re.I)
+            client_id = re.search(r"\bas\s+([^\s(]+)", ligne, re.I)
+            equipement = identity.group(1) if identity else (
+                client_id.group(1) if client_id else "inconnu"
+            )
+            maintenant = time.monotonic()
+            with self._lock:
+                connexions = self._connexions[equipement]
+                connexions.append(maintenant)
+                while connexions and maintenant - connexions[0] > FENETRE_S:
+                    connexions.popleft()
+                compte = len(connexions)
+            if compte >= SEUIL_CONNEXIONS:
+                niveau = "isolement" if compte >= SEUIL_ISOLEMENT_CONNEXIONS else "alerte"
+                score = min(1.0, compte / SEUIL_ISOLEMENT_CONNEXIONS)
+                self._publier_alerte(
+                    equipement, "connexions_multiples", score, niveau,
+                    "broker/connexion", compte, 0, len(ligne.encode("utf-8")), maintenant,
+                )
+                if niveau == "isolement":
+                    self._demander_isolement(equipement, "connexions_multiples", score)
+            return
         if not re.search(r"denied.*publish|publish.*denied|not authorised.*publish", ligne, re.I):
             return
-        client = re.search(r"(?:client|from)\\s+['\"]?([^ '\"]+)", ligne, re.I)
+        client = re.search(r"(?:client|from)\s+['\"]?([^ '\"]+)", ligne, re.I)
         topic = re.search(r"['\"]([^'\"]+)['\"]", ligne)
         self._publier_signal_journal("refus_acl_mosquitto", "alerte", 0.9, {
             "client": client.group(1) if client else "inconnu",
@@ -169,7 +241,11 @@ class SecurityAgent(BaseAgent):
             score = round(max(0.1, min(1.0, 1.0 - (int(severite) - 1) * 0.25)), 3)
         except (TypeError, ValueError):
             score = 0.5
+        ip_cible = evenement.get("dest_ip")
+        equipement = next((nom for nom, fiche in self._equipements.items()
+                           if fiche.get("ip") == ip_cible), "inconnu")
         self._publier_signal_journal("suricata_alerte", "alerte", score, {
+            "equipement": equipement,
             "journal": "suricata", "signature_id": sid, "signature": signature,
             "ip_source": evenement.get("src_ip", "inconnu"),
             "ip_destination": evenement.get("dest_ip", "inconnu"),
@@ -178,7 +254,15 @@ class SecurityAgent(BaseAgent):
         })
 
     def _publier_signal_journal(self, raison, niveau, score, details):
-        alerte = {"equipement": details.get("client", details.get("ip_source", "inconnu")),
+        equipement = details.get("equipement") or details.get("client") or "inconnu"
+        maintenant = time.monotonic()
+        with self._lock:
+            precedente = self._derniere_alerte.get(equipement)
+            escalade = precedente and precedente[1] == "alerte" and niveau == "isolement"
+            if precedente and maintenant - precedente[0] < REFRACTAIRE_S and not escalade:
+                return
+            self._derniere_alerte[equipement] = (maintenant, niveau)
+        alerte = {"equipement": equipement,
                   "score": score, "niveau": niveau, "raison": raison, **details}
         self.publish("securite/alerte", alerte, qos=1)
         self.log.warning("signal %s : %s", raison, details)
@@ -212,6 +296,10 @@ class SecurityAgent(BaseAgent):
                 while trafic and maintenant - trafic[0] > FENETRE_S:
                     trafic.popleft()
                 compte_messages = len(trafic)
+                observations = self._observations[equipement]
+                observations.append((maintenant, topic, taille))
+                while observations and maintenant - observations[0][0] > FENETRE_S:
+                    observations.popleft()
             else:
                 compte_messages = 1
 
@@ -250,11 +338,12 @@ class SecurityAgent(BaseAgent):
 
     def _publier_alerte(self, equipement, raison, score, niveau, topic,
                         compte_messages, compte_violations, taille, maintenant):
-        precedente = self._derniere_alerte.get(equipement)
-        escalade = precedente and precedente[1] == "alerte" and niveau == "isolement"
-        if precedente and maintenant - precedente[0] < REFRACTAIRE_S and not escalade:
-            return
-        self._derniere_alerte[equipement] = (maintenant, niveau)
+        with self._lock:
+            precedente = self._derniere_alerte.get(equipement)
+            escalade = precedente and precedente[1] == "alerte" and niveau == "isolement"
+            if precedente and maintenant - precedente[0] < REFRACTAIRE_S and not escalade:
+                return
+            self._derniere_alerte[equipement] = (maintenant, niveau)
         self.publish("securite/alerte", {
             "equipement": equipement,
             "score": round(score, 3),
@@ -320,6 +409,61 @@ class SecurityAgent(BaseAgent):
 
     def get_etat(self):
         return "ok"
+
+    def loop(self):
+        while not self._stop.wait(FENETRE_S):
+            self._evaluer_modele()
+
+    def _evaluer_modele(self):
+        if self._modele is None:
+            return
+        maintenant = time.monotonic()
+        with self._lock:
+            sources = list(self._observations)
+            observations = {}
+            for source in sources:
+                queue = self._observations[source]
+                while queue and maintenant - queue[0][0] > FENETRE_S:
+                    queue.popleft()
+                observations[source] = list(queue)
+
+        sources = set(sources) | set(self._scores_risque)
+        for source in sources:
+            # Les messages /status sont retained dans le contrat MQTT et
+            # étaient exclus des captures d'entraînement.
+            evenements = [event for event in observations.get(source, [])
+                          if not event[1].endswith("/status")]
+            anomalie = False
+            if source != self.name and len(evenements) >= 2:
+                instants = np.asarray([event[0] for event in evenements], dtype=float)
+                intervalles = np.diff(instants)
+                valeurs = {
+                    "messages_par_s": len(evenements) / FENETRE_S,
+                    "taille_moyenne": float(np.mean([event[2] for event in evenements])),
+                    "nb_canaux": len({event[1] for event in evenements}),
+                    "regularite": float(np.std(intervalles)),
+                }
+                try:
+                    vecteur = np.asarray([[valeurs[nom] for nom in self._variables_modele]], dtype=float)
+                    anomalie = int(self._modele.predict(vecteur)[0]) == -1
+                except (KeyError, TypeError, ValueError, FloatingPointError):
+                    self.log.exception("prediction P3 impossible pour %s", source)
+
+            precedent = self._scores_risque.get(source, {"score": 0.0, "t": maintenant})
+            ecoule = max(0.0, maintenant - precedent["t"])
+            score = precedent["score"] * (0.5 ** (ecoule / DEMI_VIE_RISQUE_S))
+            if anomalie:
+                score = min(1.0, score + HAUSSE_RISQUE)
+            self._scores_risque[source] = {"score": score, "t": maintenant}
+
+            if score < SEUIL_RISQUE_ALERTE:
+                continue
+            niveau = "isolement" if score >= SEUIL_RISQUE_ISOLEMENT else "alerte"
+            dernier_topic = evenements[-1][1] if evenements else "agents/unknown"
+            self._publier_alerte(source, "modele_isolation_forest", score, niveau,
+                                 dernier_topic, len(evenements), 0, 0, maintenant)
+            if niveau == "isolement":
+                self._demander_isolement(source, "modele_isolation_forest", score)
 
 
 if __name__ == "__main__":

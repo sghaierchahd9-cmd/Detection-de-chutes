@@ -1,0 +1,44 @@
+{
+  "algorithme": "IsolationForest",
+  "variables": [
+    "messages_par_s",
+    "taille_moyenne",
+    "nb_canaux",
+    "regularite"
+  ],
+  "contamination": 0.02,
+  "validation": {
+    "type": "capture_holdout",
+    "captures_entrainement": [
+      "normal_1ch_calme",
+      "normal_8ch_actif",
+      "normal_sans_fond"
+    ],
+    "captures_validation": [
+      "normal_3ch"
+    ],
+    "normal": {
+      "fenetres": 1240,
+      "anomalies": 22,
+      "taux": 0.017741935483870968
+    },
+    "attaques": {
+      "non_evaluables": {
+        "connexions_multiples": 1
+      },
+      "par_type": {
+        "canal_interdit": {
+          "fenetres": 7,
+          "detectees": 7,
+          "taux_detection": 1.0
+        },
+        "flood_messages": {
+          "fenetres": 2,
+          "detectees": 2,
+          "taux_detection": 1.0
+        }
+      }
+    }
+  },
+  "fenetres_entrainement": 4606
+}
