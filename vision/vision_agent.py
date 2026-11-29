@@ -52,16 +52,51 @@ class VisionAgent(BaseAgent):
         self.features = None
         self.subsampler = None
         self.video_source = os.getenv("VIDEO_SOURCE")
+        self.video_repeat_count = int(os.getenv("VIDEO_REPEAT_COUNT", "3"))
+        if self.video_repeat_count < 1:
+            raise ValueError("VIDEO_REPEAT_COUNT doit etre au moins egal a 1")
+        self._video_passes = 0
         self._video_file = False
         self._frame_interval = 0.0
         self.camera_index = int(os.getenv("CAMERA_INDEX", "0"))
         self.camera_fps = float(os.getenv("CAMERA_FPS", "30"))
+        self.preview_path = Path(os.getenv(
+            "VISION_PREVIEW_PATH", "/run/vision-preview/latest.jpg"
+        ))
 
     def setup(self):
         source = self.video_source if self.video_source else self.camera_index
         self.capture = cv2.VideoCapture(source)
         if not self.capture.isOpened():
             raise RuntimeError(f"impossible d'ouvrir la source vidéo : {source}")
+
+        if not self.video_source:
+            camera_fourcc = os.getenv("CAMERA_FOURCC", "MJPG").upper()
+            if len(camera_fourcc) == 4:
+                self.capture.set(
+                    cv2.CAP_PROP_FOURCC,
+                    cv2.VideoWriter_fourcc(*camera_fourcc),
+                )
+                fourcc_value = int(self.capture.get(cv2.CAP_PROP_FOURCC))
+                active_fourcc = "".join(
+                    chr((fourcc_value >> (8 * index)) & 0xFF)
+                    for index in range(4)
+                ).strip("\x00")
+                self.log.info(
+                    "format camera demande=%s actif=%s",
+                    camera_fourcc, active_fourcc or "inconnu",
+                )
+            camera_width = int(os.getenv("CAMERA_WIDTH", "320"))
+            camera_height = int(os.getenv("CAMERA_HEIGHT", "240"))
+            if camera_width > 0 and camera_height > 0:
+                self.capture.set(cv2.CAP_PROP_FRAME_WIDTH, camera_width)
+                self.capture.set(cv2.CAP_PROP_FRAME_HEIGHT, camera_height)
+                self.log.info(
+                    "resolution camera demandee=%dx%d active=%dx%d",
+                    camera_width, camera_height,
+                    int(self.capture.get(cv2.CAP_PROP_FRAME_WIDTH)),
+                    int(self.capture.get(cv2.CAP_PROP_FRAME_HEIGHT)),
+                )
 
         native_fps = float(self.capture.get(cv2.CAP_PROP_FPS) or 0)
         cam_fps = native_fps if native_fps >= 15 else max(self.camera_fps, 15)
@@ -82,6 +117,7 @@ class VisionAgent(BaseAgent):
             min_detection_confidence=float(os.getenv("POSE_DETECTION_CONF", "0.5")),
             min_tracking_confidence=float(os.getenv("POSE_TRACKING_CONF", "0.5")),
         )
+        self.preview_path.parent.mkdir(parents=True, exist_ok=True)
         self.log.info(
             "source=%s cadre=%dx%d fps_native=%.1f fps_cible=%d",
             source, width, height, native_fps, self.features.fps,
@@ -97,6 +133,21 @@ class VisionAgent(BaseAgent):
     def on_connected(self):
         # JAMAIS de code bloquant ici : on est dans le thread réseau de paho
         threading.Thread(target=self._flush_queue, daemon=True).start()
+
+    def _publish_preview(self, frame, landmarks=None):
+        preview = frame.copy()
+        if landmarks is not None:
+            mp.solutions.drawing_utils.draw_landmarks(
+                preview, landmarks, mp.solutions.pose.POSE_CONNECTIONS
+            )
+        encoded, jpeg = cv2.imencode(
+            ".jpg", preview, [cv2.IMWRITE_JPEG_QUALITY, 75]
+        )
+        if not encoded:
+            return
+        temporary = self.preview_path.with_suffix(".tmp")
+        temporary.write_bytes(jpeg.tobytes())
+        os.replace(temporary, self.preview_path)
 
     def _flush_queue(self):
         if not self._flush_lock.acquire(blocking=False):
@@ -124,11 +175,28 @@ class VisionAgent(BaseAgent):
         frame_started = time.monotonic()
         ok, frame = self.capture.read()
         if not ok:
-            if self._video_file and self.capture.set(cv2.CAP_PROP_POS_FRAMES, 0):
-                self.features.reset()
-                self.subsampler.reset()
-                self.log.info("fin de la vidéo, reprise depuis le début")
-                self._pace_video_frame(frame_started)
+            if self._video_file:
+                self._video_passes += 1
+                if self._video_passes >= self.video_repeat_count:
+                    self.log.info(
+                        "fin de la vidéo après %d passage(s), arrêt de P1",
+                        self._video_passes,
+                    )
+                    self.capture.release()
+                    self._stop.set()
+                elif self.capture.set(cv2.CAP_PROP_POS_FRAMES, 0):
+                    self.features.reset()
+                    self.subsampler.reset()
+                    self.log.info(
+                        "fin du passage %d/%d, reprise depuis le début",
+                        self._video_passes,
+                        self.video_repeat_count,
+                    )
+                    self._pace_video_frame(frame_started)
+                else:
+                    self.log.warning("impossible de revenir au début de la vidéo")
+                    self.capture.release()
+                    self._stop.set()
             elif self.video_source:
                 self.log.warning("source vidéo terminée ou interrompue")
                 self.capture.release()
@@ -146,6 +214,7 @@ class VisionAgent(BaseAgent):
         rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
         result = self.pose.process(rgb)
         if not result.pose_landmarks:
+            self._publish_preview(frame)
             self.features.update(
                 np.full((33, 2), np.nan, dtype=np.float32),
                 np.zeros(33, dtype=np.float32),
@@ -162,6 +231,7 @@ class VisionAgent(BaseAgent):
 
         self.features.update(np.asarray(xy, dtype=np.float32),
                              np.asarray(vis, dtype=np.float32))
+        self._publish_preview(frame, result.pose_landmarks)
         window = self.features.window()
         self._pace_video_frame(frame_started)
         return window

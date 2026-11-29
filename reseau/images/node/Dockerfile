@@ -4,12 +4,20 @@
 FROM ubuntu:24.04
 
 ENV DEBIAN_FRONTEND=noninteractive
-RUN apt-get update && apt-get install -y --no-install-recommends \
+ARG UBUNTU_MIRROR=mirrors.edge.kernel.org/ubuntu
+RUN sed -i \
+      -e "s|http://archive.ubuntu.com/ubuntu/|http://${UBUNTU_MIRROR}/|g" \
+      -e "s|http://security.ubuntu.com/ubuntu/|http://${UBUNTU_MIRROR}/|g" \
+      /etc/apt/sources.list.d/ubuntu.sources \
+    && apt-get update && apt-get install -y --no-install-recommends ca-certificates \
+    && sed -i "s|http://${UBUNTU_MIRROR}/|https://${UBUNTU_MIRROR}/|g" \
+      /etc/apt/sources.list.d/ubuntu.sources \
+    && apt-get update && apt-get install -y --no-install-recommends \
         iproute2 iputils-ping nftables tcpdump nmap netcat-openbsd dnsutils curl procps \
         wireguard-tools iperf3 \
         mosquitto mosquitto-clients haproxy keepalived \
         kea-dhcp4-server unbound dns-root-data suricata udhcpc \
-        python3 python3-pip openssl ca-certificates \
+        python3 python3-pip openssl \
     && rm -rf /var/lib/apt/lists/*
 
 RUN pip3 install --no-cache-dir --break-system-packages paho-mqtt==2.1.0 prometheus_client==0.20.0

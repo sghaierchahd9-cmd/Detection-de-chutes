@@ -21,9 +21,18 @@ ip -o link show eth1 | grep -q LOWER_UP \
 
 # 1) Une sous-interface par VLAN sur le trunk (eth1.20 = VLAN 20, etc.)
 for v in 20 30 40 99; do
-    if [ "${GL3_SIM:-0}" != 1 ]; then
-        ip link add link eth1 name "eth1.$v" type vlan id "$v" 2>/dev/null || true
+    if [ "${GL3_SIM:-0}" != 1 ] && ! ip link show "eth1.$v" >/dev/null 2>&1; then
+        # The veth can report carrier just before the VLAN device is ready in
+        # the recreated Containerlab namespace. Retry rather than continuing
+        # with missing gateways (which also prevents Kea from starting).
+        for _ in $(seq 1 60); do
+            ip link add link eth1 name "eth1.$v" type vlan id "$v" 2>/dev/null && break
+            ip link show "eth1.$v" >/dev/null 2>&1 && break
+            sleep 1
+        done
     fi
+    ip link show "eth1.$v" >/dev/null 2>&1 \
+        || { log "ERREUR : interface VLAN eth1.$v absente"; exit 1; }
     ip link set "eth1.$v" up
     ip addr replace "10.10.$v.1/24" dev "eth1.$v"     # le pare-feu = .1 de chaque VLAN
 done

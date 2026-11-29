@@ -3,21 +3,41 @@
 import json
 import os
 import re
+import secrets
 import sqlite3
 import threading
 import time
 from contextlib import contextmanager
 from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
 from urllib.parse import unquote, urlparse
+from zoneinfo import ZoneInfo
 
 try:
     from Agent_skeleton.base_agent import BaseAgent, now_iso
 except ImportError:  # Docker image copies the shared base module at its root.
     from base_agent import BaseAgent, now_iso
 
+from comm.telegram_bot import TelegramAPIError, TelegramBot
+
 
 DECISION_TOPIC_RE = re.compile(r"^site/(chambre[0-9]{2,})/decision$")
+VISION_PREVIEW_PATH = Path(os.getenv(
+    "VISION_PREVIEW_PATH", "/run/vision-preview/latest.jpg"
+))
+
+VISION_HTML = """<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Vue Vision P1</title><style>
+body{font:16px system-ui,sans-serif;max-width:1100px;margin:2rem auto;padding:0 1rem;color:#17212b;background:#f4f7fa}
+main{background:#101820;border-radius:12px;padding:1rem}img{display:block;width:100%;height:auto;max-height:78vh;object-fit:contain;background:#05080a}
+a{color:#145b93}.muted{color:#52616b}
+</style></head><body><p><a href="/">Retour au tableau des alertes</a></p>
+<h1>Vue de l'agent Vision P1</h1>
+<p class="muted">Flux de la camera avec les points et les liaisons du squelette detectes par MediaPipe Pose.</p>
+<main><img src="/vision/stream.mjpg" alt="En attente du flux camera de P1"></main>
+</body></html>"""
 
 INDEX_HTML = r"""<!doctype html>
 <html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -34,7 +54,7 @@ button{padding:.55rem .8rem;border:0;border-radius:6px;cursor:pointer;font-weigh
 <h2>Alertes techniques</h2><section id="technical" class="card empty">Chargement des alertes techniques…</section>
 <script>
 const list=document.querySelector('#events'),conn=document.querySelector('#connection'),technical=document.querySelector('#technical'),seen=new Set();
-function esc(s){return String(s??'').replace(/[&<>\"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',"'":'&#39;'}[c]))}
+function esc(s){if(typeof s==='string'&&/^\d{4}-\d\d-\d\dT/.test(s)){const d=new Date(s);if(!Number.isNaN(d.getTime()))s=new Intl.DateTimeFormat('fr-FR',{dateStyle:'short',timeStyle:'medium',timeZone:'Africa/Tunis'}).format(d)}return String(s??'').replace(/[&<>\"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',"'":'&#39;'}[c]))}
 function card(e){if(seen.has(e.decision_id))return;seen.add(e.decision_id);const el=document.createElement('article');el.className='card';el.id='event-'+e.decision_id;
 el.innerHTML=`<div class="top"><strong>Chute confirmée — ${esc(e.chambre)}</strong><span class="tag">${e.cancelled_at?'Fausse alerte signalée':e.acknowledged_at?'Acquittée':'À traiter'}</span></div><p>Détection : ${esc(e.t_detection||'inconnue')}</p><p class="muted">Référence : ${esc(e.ref_id)}</p><p class="muted">Notification affichée : ${esc(e.t_notification||'en attente')}</p><button class="ack">Acquitter</button><button class="false">Signaler une fausse alerte</button>`;
 el.querySelector('.ack').onclick=()=>act(e.decision_id,'ack');el.querySelector('.false').onclick=()=>{if(confirm('Confirmer cette fausse alerte ? Une annulation sera transmise à P2.'))act(e.decision_id,'false-alarm')};list.prepend(el);
@@ -54,6 +74,10 @@ class CommunicationAgent(BaseAgent):
         self.db_path = os.getenv("COMM_DB_PATH", os.path.join(os.path.dirname(__file__), "comm.sqlite"))
         self._server = None
         self._server_thread = None
+        self._telegram_thread = None
+        self._telegram_stop = threading.Event()
+        self._telegram_offset = None
+        self.telegram = TelegramBot()
         self._init_db()
 
     @contextmanager
@@ -94,7 +118,37 @@ class CommunicationAgent(BaseAgent):
                     horodatage TEXT NOT NULL
                 )"""
             )
-
+            db.execute(
+                """CREATE TABLE IF NOT EXISTS telegram_deliveries (
+                    decision_id TEXT NOT NULL,
+                    chat_id TEXT NOT NULL,
+                    status TEXT NOT NULL,
+                    provider_message_id TEXT,
+                    error TEXT,
+                    updated_at TEXT NOT NULL,
+                    PRIMARY KEY (decision_id, chat_id)
+                )"""
+            )
+            db.execute(
+                """CREATE TABLE IF NOT EXISTS telegram_actions (
+                    code TEXT PRIMARY KEY,
+                    decision_id TEXT NOT NULL,
+                    chat_id TEXT NOT NULL,
+                    created_at TEXT NOT NULL,
+                    used_at TEXT
+                )"""
+            )
+            db.execute(
+                """CREATE TABLE IF NOT EXISTS telegram_state (
+                    name TEXT PRIMARY KEY,
+                    value TEXT NOT NULL
+                )"""
+            )
+            offset = db.execute(
+                "SELECT value FROM telegram_state WHERE name='update_offset'"
+            ).fetchone()
+            if offset:
+                self._telegram_offset = int(offset["value"])
     def setup(self):
         self.subscribe("site/+/decision", self._on_decision, qos=1)
         self.subscribe("supervision/alerte_technique", self._on_technical_alert, qos=1)
@@ -106,6 +160,16 @@ class CommunicationAgent(BaseAgent):
         self._server_thread = threading.Thread(target=self._server.serve_forever, daemon=True)
         self._server_thread.start()
         self.log.info("Tableau de bord local disponible sur %s:%s", host, port)
+        if self.telegram.enabled:
+            self._telegram_thread = threading.Thread(
+                target=self._poll_telegram_updates,
+                daemon=True,
+                name="telegram-updates",
+            )
+            self._telegram_thread.start()
+            self.log.info("Telegram actif pour %d conversation(s)", len(self.telegram.chat_ids))
+        else:
+            self.log.info("Telegram inactif : bot ou conversations non configurés")
 
     def _on_decision(self, topic, data):
         match = DECISION_TOPIC_RE.fullmatch(topic)
@@ -126,14 +190,179 @@ class CommunicationAgent(BaseAgent):
         detected = data.get("t_detection")
         try:
             with self._connect_db() as db:
-                db.execute(
+                inserted = db.execute(
                     """INSERT OR IGNORE INTO notifications
                        (decision_id, ref_id, chambre, decision, t_detection, t_decision)
                        VALUES (?, ?, ?, ?, ?, ?)""",
                     (decision_id, fall_id, room, data["decision"], detected, data.get("horodatage") or now_iso()),
-                )
+                ).rowcount
+            if inserted and data["decision"] == "alerte_confirmee" and self.telegram.enabled:
+                threading.Thread(
+                    target=self._dispatch_telegram_alert,
+                    args=(decision_id,),
+                    daemon=True,
+                    name=f"telegram-alert-{decision_id}",
+                ).start()
         except sqlite3.Error:
             self.log.exception("Impossible d'enregistrer la décision %s", decision_id)
+
+    @staticmethod
+    def _local_detection_time(value):
+        if not value:
+            return "heure inconnue"
+        try:
+            parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+            return parsed.astimezone(ZoneInfo("Africa/Tunis")).strftime("%d/%m/%Y %H:%M:%S")
+        except (AttributeError, ValueError, OSError):
+            return str(value)
+
+    def _dispatch_telegram_alert(self, decision_id):
+        with self._connect_db() as db:
+            row = db.execute(
+                "SELECT * FROM notifications WHERE decision_id=?",
+                (decision_id,),
+            ).fetchone()
+        event = dict(row) if row else None
+        if not event or not self.telegram.enabled:
+            return
+        for chat_id in self.telegram.chat_ids:
+            with self._connect_db() as db:
+                previous = db.execute(
+                    "SELECT status FROM telegram_deliveries WHERE decision_id=? AND chat_id=?",
+                    (decision_id, chat_id),
+                ).fetchone()
+                if previous and previous["status"] in ("sent", "sending"):
+                    continue
+                code = secrets.token_hex(4).upper()
+                db.execute(
+                    "DELETE FROM telegram_actions WHERE decision_id=? AND chat_id=?",
+                    (decision_id, chat_id),
+                )
+                db.execute(
+                    "INSERT INTO telegram_actions (code, decision_id, chat_id, created_at) VALUES (?, ?, ?, ?)",
+                    (code, decision_id, chat_id, now_iso()),
+                )
+                db.execute(
+                    """INSERT INTO telegram_deliveries
+                       (decision_id, chat_id, status, updated_at)
+                       VALUES (?, ?, 'sending', ?)
+                       ON CONFLICT(decision_id, chat_id) DO UPDATE SET
+                         status='sending', error=NULL, updated_at=excluded.updated_at""",
+                    (decision_id, chat_id, now_iso()),
+                )
+            try:
+                result = self.telegram.send_fall_alert(
+                    chat_id,
+                    event["chambre"],
+                    self._local_detection_time(event["t_detection"]),
+                    code,
+                )
+            except TelegramAPIError as exc:
+                with self._connect_db() as db:
+                    db.execute(
+                        """UPDATE telegram_deliveries SET status='failed', error=?, updated_at=?
+                           WHERE decision_id=? AND chat_id=?""",
+                        (str(exc)[:120], now_iso(), decision_id, chat_id),
+                    )
+                self.log.error("Telegram delivery failed for alert %s: %s", decision_id, exc)
+            else:
+                message_id = (result or {}).get("message_id")
+                with self._connect_db() as db:
+                    db.execute(
+                        """UPDATE telegram_deliveries SET status='sent', provider_message_id=?,
+                           error=NULL, updated_at=? WHERE decision_id=? AND chat_id=?""",
+                        (str(message_id) if message_id is not None else None, now_iso(), decision_id, chat_id),
+                    )
+                self.log.info("Telegram alert sent for %s", decision_id)
+
+    def _poll_telegram_updates(self):
+        while self.running and not self._telegram_stop.is_set():
+            try:
+                updates = self.telegram.get_updates(self._telegram_offset)
+            except TelegramAPIError as exc:
+                self.log.warning("Telegram polling unavailable: %s", exc)
+                self._telegram_stop.wait(5)
+                continue
+            for update in updates:
+                if not isinstance(update, dict) or not isinstance(update.get("update_id"), int):
+                    continue
+                self._handle_telegram_update(update)
+                self._telegram_offset = update["update_id"] + 1
+                with self._connect_db() as db:
+                    db.execute(
+                        """INSERT INTO telegram_state (name, value) VALUES ('update_offset', ?)
+                           ON CONFLICT(name) DO UPDATE SET value=excluded.value""",
+                        (str(self._telegram_offset),),
+                    )
+
+    def _handle_telegram_update(self, update):
+        query = update.get("callback_query")
+        if not isinstance(query, dict):
+            return
+        callback_id = query.get("id")
+        message = query.get("message") or {}
+        chat = message.get("chat") or {}
+        chat_id = str(chat.get("id", ""))
+        data = query.get("data", "")
+        match = re.fullmatch(r"FALSE:([A-Fa-f0-9]{8})", str(data))
+        message_text = "Action invalide ou conversation non autorisée."
+        if chat_id in self.telegram.chat_ids and match:
+            result = self._apply_telegram_false_alarm(chat_id, match.group(1).upper())
+            if result["status"] == 200:
+                message_text = "Fausse alerte transmise à P2."
+            elif result["status"] == 503:
+                message_text = "Broker indisponible ; réessayez."
+        if callback_id:
+            try:
+                self.telegram.answer_callback(callback_id, message_text)
+            except TelegramAPIError as exc:
+                self.log.warning("Could not acknowledge Telegram button: %s", exc)
+
+    def _apply_telegram_false_alarm(self, chat_id, code):
+        with self._connect_db() as db:
+            action = db.execute(
+                "SELECT * FROM telegram_actions WHERE code=? AND chat_id=?",
+                (code, chat_id),
+            ).fetchone()
+        if not action:
+            return {"status": 404}
+        if action["used_at"]:
+            return {"status": 200}
+        result = self._report_false_alarm(action["decision_id"])
+        if result["status"] == 200:
+            with self._connect_db() as db:
+                db.execute(
+                    "UPDATE telegram_actions SET used_at=COALESCE(used_at, ?) WHERE code=?",
+                    (now_iso(), code),
+                )
+        return result
+
+    def _report_false_alarm(self, decision_id):
+        with self._connect_db() as db:
+            row = db.execute(
+                "SELECT * FROM notifications WHERE decision_id=?",
+                (decision_id,),
+            ).fetchone()
+        event = dict(row) if row else None
+        if not event or event["decision"] != "alerte_confirmee":
+            return {"status": 404, "body": {"error": "Alerte confirmée introuvable"}}
+        if event["cancelled_at"]:
+            return {"status": 200, "body": {"ok": True, "already_cancelled": True}}
+        if not self.client.is_connected():
+            return {"status": 503, "body": {"error": "Broker indisponible; annulation non transmise"}}
+        with self._connect_db() as db:
+            claimed = db.execute(
+                "UPDATE notifications SET cancelled_at=? WHERE decision_id=? AND cancelled_at IS NULL",
+                (now_iso(), decision_id),
+            )
+        if claimed.rowcount:
+            payload = {
+                "ref_id": event["ref_id"],
+                "chambre": event["chambre"],
+                "motif": "fausse_alerte_verifiee",
+            }
+            self.publish(f"site/{event['chambre']}/annulation", payload, qos=1)
+        return {"status": 200, "body": {"ok": True}}
 
     def _on_technical_alert(self, topic, data):
         if topic != "supervision/alerte_technique" or data.get("source") != "supervision":
@@ -181,6 +410,10 @@ class CommunicationAgent(BaseAgent):
 
             def do_GET(self):
                 path = urlparse(self.path).path
+                if path == "/vision":
+                    return self._send(200, VISION_HTML, "text/html; charset=utf-8")
+                if path == "/vision/stream.mjpg":
+                    return self._stream_vision()
                 if path == "/":
                     return self._send(200, INDEX_HTML, "text/html; charset=utf-8")
                 if path == "/healthz":
@@ -198,6 +431,32 @@ class CommunicationAgent(BaseAgent):
                 if path == "/events":
                     return self._stream_events()
                 return self._send(404, {"error": "Introuvable"})
+
+            def _stream_vision(self):
+                self.send_response(200)
+                self.send_header("Content-Type", "multipart/x-mixed-replace; boundary=frame")
+                self.send_header("Cache-Control", "no-store")
+                self.send_header("Connection", "close")
+                self.end_headers()
+                last_mtime = None
+                try:
+                    while self.server.agent.running:
+                        try:
+                            stat = VISION_PREVIEW_PATH.stat()
+                            if stat.st_mtime_ns != last_mtime:
+                                image = VISION_PREVIEW_PATH.read_bytes()
+                                self.wfile.write(
+                                    b"--frame\r\nContent-Type: image/jpeg\r\n"
+                                    + f"Content-Length: {len(image)}\r\n\r\n".encode()
+                                    + image + b"\r\n"
+                                )
+                                self.wfile.flush()
+                                last_mtime = stat.st_mtime_ns
+                        except FileNotFoundError:
+                            pass
+                        time.sleep(0.1)
+                except (BrokenPipeError, ConnectionResetError, OSError):
+                    return
 
             def _stream_events(self):
                 try:
@@ -270,28 +529,17 @@ class CommunicationAgent(BaseAgent):
                         )
                     return self._send(200, {"ok": True})
                 if action == "false-alarm":
-                    if event["cancelled_at"]:
-                        return self._send(200, {"ok": True, "already_cancelled": True})
-                    if not agent.client.is_connected():
-                        return self._send(503, {"error": "Broker indisponible; annulation non transmise"})
-                    payload = {"ref_id": event["ref_id"], "chambre": event["chambre"], "motif": "fausse_alerte_verifiee"}
-                    with agent._connect_db() as db:
-                        claimed = db.execute(
-                            "UPDATE notifications SET cancelled_at=? WHERE decision_id=? AND cancelled_at IS NULL",
-                            (now_iso(), decision_id),
-                        )
-                    if claimed.rowcount:
-                        agent.publish(f"site/{event['chambre']}/annulation", payload, qos=1)
-                    return self._send(200, {"ok": True})
+                    result = agent._report_false_alarm(decision_id)
+                    return self._send(result["status"], result.get("body", {}))
                 return self._send(404, {"error": "Action inconnue"})
 
         return Handler
 
     def on_stop(self):
+        self._telegram_stop.set()
         if self._server:
             self._server.shutdown()
             self._server.server_close()
-
 
 if __name__ == "__main__":
     CommunicationAgent().run()

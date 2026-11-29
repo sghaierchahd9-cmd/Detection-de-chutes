@@ -18,6 +18,16 @@ Ouvrir <http://localhost:8080>. L’interface est publiée uniquement sur la bou
 
 Pour utiliser le broker et le réseau P5 Containerlab actifs, suivre le profil intégré décrit dans [`reseau/containerlab/INTEGRATION_AGENTS_P5.md`](../reseau/containerlab/INTEGRATION_AGENTS_P5.md). Dans ce profil, l’interface est à `http://10.10.30.40:8080` depuis le VLAN Admin.
 
+## Notifications Telegram
+
+P6 peut envoyer les alertes confirmées aux conversations Telegram configurées. Chaque message contient un bouton « Fausse alerte » ; son action est validée pour la conversation destinataire puis transmise à P2.
+
+1. Créer un bot avec [@BotFather](https://t.me/BotFather) et copier son jeton directement dans `config/telegram.env` sous `TELEGRAM_BOT_TOKEN`. Ne pas le publier ni le coller dans le chat.
+2. Depuis chaque compte destinataire, ouvrir le bot et lui envoyer `/start`. Exécuter `python comm/telegram_chat_id.py` depuis la racine du dépôt pour afficher uniquement les identifiants numériques reçus, sans afficher le jeton. Renseigner les conversations autorisées, séparées par des virgules, dans `TELEGRAM_CHAT_IDS` de ce même fichier. Les conversations privées sont recommandées.
+3. Reconstruire uniquement P6 avec le profil Containerlab. Le fichier `config/telegram.env` est ignoré par Git.
+
+P6 utilise l’API Bot Telegram en HTTPS et récupère les clics du bouton par long polling (`getUpdates`). Aucun callback HTTPS public, port entrant ou tunnel ngrok n’est requis. Si un webhook Telegram a déjà été défini pour ce bot, il faut le supprimer dans la configuration du bot avant d’utiliser le long polling : Telegram ne permet pas d’utiliser simultanément ces deux modes. Les identifiants de conversation sont une liste d’autorisation ; un clic provenant d’une conversation non configurée est ignoré. Voir la [documentation officielle Bot API](https://core.telegram.org/bots/api) sur [`sendMessage`](https://core.telegram.org/bots/api#sendmessage), [`getUpdates`](https://core.telegram.org/bots/api#getupdates) et les [boutons inline](https://core.telegram.org/bots/features#inline-keyboards).
+
 ## Limites de cette première version
 
 - Le tableau est une interface locale de démonstration; il faut le garder ouvert pour voir les alertes en direct. Il ne remplace pas une notification mobile ou un dispositif d’appel infirmier.

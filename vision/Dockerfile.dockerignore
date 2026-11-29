@@ -1,0 +1,14 @@
+**
+!Agent_skeleton/
+!Agent_skeleton/base_agent.py
+!vision/
+!vision/config.yaml
+!vision/requirements-agent.txt
+!vision/vision_agent.py
+!vision/features.py
+!vision/lstm_model.py
+!vision/data_utils.py
+!vision/sqlite_queue.py
+!vision/event_features.py
+!vision/models/
+!vision/models/**

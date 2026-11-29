@@ -1,5 +1,8 @@
 services:
   vision:
+    # Une vidéo de test se termine après le nombre de passages configuré.
+    # Ne pas relancer automatiquement le conteneur après la fin du fichier.
+    restart: "no"
     environment:
       VIDEO_SOURCE: /app/video.mp4
     volumes:

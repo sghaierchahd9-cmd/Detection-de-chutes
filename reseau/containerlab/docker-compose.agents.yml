@@ -26,6 +26,7 @@ services:
       - ../haproxy/certs/agents/vision_ch12.crt:/p5-certs/client.crt:ro
       - ../haproxy/certs/agents/vision_ch12.key:/p5-certs/client.key:ro
       - vision-queue:/data
+      - vision-preview:/run/vision-preview
     environment:
       AGENT_NAME: vision_ch12
       MQTT_HOST: 10.10.30.10
@@ -34,10 +35,14 @@ services:
       TLS_CERT: /p5-certs/client.crt
       TLS_KEY: /p5-certs/client.key
       VIDEO_SOURCE: ${VISION_VIDEO_SOURCE:-}
+      VIDEO_REPEAT_COUNT: ${VISION_VIDEO_REPEAT_COUNT:-6}
       TORCH_DEVICE: ${VISION_TORCH_DEVICE:-cpu}
       CAMERA_INDEX: ${VISION_CAMERA_INDEX:-0}
       CAMERA_FPS: ${VISION_CAMERA_FPS:-30}
+      CAMERA_WIDTH: ${VISION_CAMERA_WIDTH:-320}
+      CAMERA_HEIGHT: ${VISION_CAMERA_HEIGHT:-240}
       QUEUE_PATH: /data/vision-queue.db
+      VISION_PREVIEW_PATH: /run/vision-preview/latest.jpg
 
   verif:
     build:
@@ -121,6 +126,7 @@ services:
     <<: *p5-supervision-netns
     env_file:
       - ../../config/common.env
+      - ../../config/telegram.env
     environment:
       AGENT_NAME: comm
       MQTT_HOST: 10.10.30.10
@@ -131,11 +137,13 @@ services:
       DASHBOARD_HOST: 0.0.0.0
       DASHBOARD_PORT: "8080"
       COMM_DB_PATH: /data/comm.sqlite
+      VISION_PREVIEW_PATH: /run/vision-preview/latest.jpg
     volumes:
       - ../haproxy/certs/ca.crt:/p5-certs/ca.crt:ro
       - ../haproxy/certs/agents/comm.crt:/p5-certs/client.crt:ro
       - ../haproxy/certs/agents/comm.key:/p5-certs/client.key:ro
       - comm-data:/data
+      - vision-preview:/run/vision-preview:ro
 
   supervision-agent:
     build:
@@ -188,6 +196,7 @@ services:
 
 volumes:
   vision-queue:
+  vision-preview:
   isolement-data:
   comm-data:
   prometheus-p5-data:

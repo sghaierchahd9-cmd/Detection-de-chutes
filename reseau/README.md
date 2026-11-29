@@ -116,6 +116,20 @@ Ports du broker (contrat §7) : 8883/TCP uniquement à travers le pare-feu ; 188
 
 ## 4. Démarrage rapide
 
+Sous Windows, lance ce labo depuis Ubuntu/WSL avec le moteur Docker natif de
+la distribution. Docker Desktop ne doit pas fournir l'integration Docker pour
+Ubuntu : Containerlab a besoin d'acceder aux namespaces reseau du moteur afin
+de creer les interfaces `eth1`, `eth2`, etc. Verifier avant le deploiement :
+
+```bash
+docker info --format '{{.OperatingSystem}}'
+```
+
+La sortie doit nommer Ubuntu/Linux, pas Docker Desktop. Le guide officiel
+Containerlab decrit cette configuration pour Windows :
+<https://containerlab.dev/windows/>. `deploy.sh` refuse maintenant Docker
+Desktop et verifie que les liens existent avant d'annoncer que le labo est pret.
+
 ```bash
 cd reseau/containerlab
 sudo ./deploy.sh                       # construit, génère clés et certificats de test, démarre
