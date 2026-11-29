@@ -111,7 +111,16 @@ class VerifAgent(BaseAgent):
         self._lock = threading.Lock()
         # chute_id -> état; borné pour éviter une croissance mémoire permanente.
         self._historique = OrderedDict()
-        self._compteurs = {"recues": 0, "confirmees": 0, "rejetees": 0, "annulees": 0}
+        self._compteurs = {
+            "recues": 0,
+            "confirmees": 0,
+            "rejetees": 0,
+            "annulees": 0,
+            "modele_ml": 0,
+            "regle_sans_modele": 0,
+            "repli_champs_absents": 0,
+            "champs_absents": {},
+        }
 
         if MODEL_BUNDLE is None:
             self.log.warning("aucun modèle ML chargé : filtre provisoire confiance actif")
@@ -149,17 +158,57 @@ class VerifAgent(BaseAgent):
                                    motif="donnees_invalides")
             return
 
-        if details.get("champs_modele_absents"):
-            self.log.warning("modèle ignoré pour %s : champs absents %s",
-                             chute_id, details["champs_modele_absents"])
+        champs_absents = details.get("champs_modele_absents", [])
+        utilise_modele = "proba_chute" in details
+        with self._lock:
+            compteur = "modele_ml" if utilise_modele else (
+                "repli_champs_absents" if MODEL_BUNDLE is not None else "regle_sans_modele"
+            )
+            self._compteurs[compteur] += 1
+            for champ in champs_absents:
+                absents = self._compteurs["champs_absents"]
+                absents[champ] = absents.get(champ, 0) + 1
+            total_evaluees = (self._compteurs["modele_ml"]
+                              + self._compteurs["regle_sans_modele"]
+                              + self._compteurs["repli_champs_absents"])
+            resume = dict(self._compteurs["champs_absents"])
+
+        if utilise_modele:
+            self.log.info(
+                "verification chute=%s methode=modele (%s) proba_chute=%.4f seuil=%.4f",
+                chute_id, details["methode"], details["proba_chute"],
+                float(MODEL_BUNDLE["seuil"]),
+            )
+        elif MODEL_BUNDLE is not None:
+            self.log.warning(
+                "verification chute=%s methode=repli_seuil champs_absents=%s confiance=%.3f seuil=%.2f",
+                chute_id, champs_absents, details["confiance"], details["seuil_confiance"],
+            )
+        else:
+            self.log.info(
+                "verification chute=%s methode=seuil_sans_modele confiance=%.3f seuil=%.2f",
+                chute_id, details["confiance"], details["seuil_confiance"],
+            )
+
+        if total_evaluees % 25 == 0:
+            with self._lock:
+                stats = {key: self._compteurs[key] for key in (
+                    "modele_ml", "regle_sans_modele", "repli_champs_absents"
+                )}
+            self.log.info(
+                "bilan P2 apres %d alertes evaluees : %s, champs absents=%s",
+                total_evaluees, stats, resume,
+            )
 
         if not plausible:
-            self.log.info("chute %s (%s) rejetée par la règle provisoire", chute_id, chambre)
+            self.log.info("chute %s (%s) rejetée par %s", chute_id, chambre,
+                          "le modèle ML" if utilise_modele else "la règle de seuil")
             self._publier_decision(chute_id, chambre, data, "alerte_rejetee",
                                    motif="seuil_confiance")
             return
 
-        self.log.info("chute %s (%s) confirmée par la règle provisoire", chute_id, chambre)
+        self.log.info("chute %s (%s) confirmée par %s", chute_id, chambre,
+                      "le modèle ML" if utilise_modele else "la règle de seuil")
         self._publier_decision(chute_id, chambre, data, "alerte_confirmee")
 
     # -------------------------------------------------------- annulation
