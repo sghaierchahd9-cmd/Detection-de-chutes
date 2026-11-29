@@ -148,7 +148,12 @@ class SecurityAgent(BaseAgent):
 
     def _suivre_journaux(self):
         """Suit les fichiers de sécurité montés en lecture seule dans le conteneur."""
-        for nom in ("broker1.log", "broker2.log", "mosquitto.log"):
+        for nom in (
+            "broker1.log",
+            "broker2.log",
+            "mosquitto.log",
+            "solo/mosquitto.log",
+        ):
             chemin = MOSQUITTO_LOG_DIR / nom
             self._demarrer_suivi(chemin, self._sur_ligne_mosquitto)
         self._demarrer_suivi(SURICATA_EVE_PATH, self._sur_ligne_suricata)
