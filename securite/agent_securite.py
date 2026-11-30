@@ -273,6 +273,20 @@ class SecurityAgent(BaseAgent):
         self.log.warning("signal %s : %s", raison, details)
 
     def _sur_message(self, topic, data):
+        # Allow a later isolation cycle after P4 confirms that the previous
+        # quarantine was lifted. Without this, the in-memory duplicate guard
+        # suppresses every future order for the same equipment until P3 restarts.
+        if (topic == "agents/isolement/resultat"
+                and data.get("source") == "isolement"
+                and data.get("action") == "lever"
+                and data.get("resultat") == "ok"):
+            equipement = data.get("equipement")
+            if equipement in self._equipements:
+                self._ordres_isolation_emis.discard(equipement)
+                self.log.info("nouveau cycle d’isolement autorisé pour %s après levée confirmée",
+                              equipement)
+            return
+
         maintenant = time.monotonic()
         source = data.get("source", "")
         source = source if isinstance(source, str) else ""
