@@ -1,5 +1,23 @@
 # P4 — Agent d'isolement
 
+P4 consomme les ordres P3 (`securite/isolement`), applique ou lève la quarantaine, puis publie le résultat sur `agents/isolement/resultat`. Son inventaire autorise uniquement les équipements déclarés. Une quarantaine peut modifier nftables et le VLAN du port d'accès dans le laboratoire Containerlab.
+
+## Profil intégré du projet
+
+Le conteneur est `gl3-agent-isolement`, configuré par `config/isolement.env`. Le lanceur général [`../README.md`](../README.md) démarre P4 avec les agents P1–P7. Dans le profil Containerlab, P4 partage le namespace de `clab-gl3-supervision` et reçoit l'accès au socket Docker pour piloter uniquement les nœuds `clab-gl3-fw` et `clab-gl3-sw` indiqués dans sa configuration.
+
+Le mode `dryrun` est le choix sûr pour un test hors du laboratoire. L'exécuteur `docker` agit réellement sur le pare-feu et le switch Containerlab ; un ordre P3 peut couper la connectivité de P1. Après une démonstration, vérifier le VLAN et l'état de quarantaine puis émettre un ordre de levée avant d'arrêter ou de redémarrer le labo. Le script `scripts/stop-project.sh` tente de lever les quarantaines enregistrées avant la destruction du labo.
+
+Pour consulter l'état de P4 et ses journaux :
+
+```bash
+docker logs --tail 100 gl3-agent-isolement
+docker exec clab-gl3-fw nft list set inet gl3 quarantaine
+docker exec clab-gl3-sw bridge vlan show dev eth2
+```
+
+Exécuter ces commandes dans Ubuntu/WSL, avec le Docker Engine natif du labo. Ne pas publier les secrets de `config/isolement.env` et ne pas monter le socket Docker hors du laboratoire prévu.
+
 ## Verifier P3 vers P4 sans action reseau
 
 1. Copier `config/isolement.env.example` vers `config/isolement.env` et `config/securite.env.example` vers `config/securite.env`.

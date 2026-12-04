@@ -1,5 +1,7 @@
 # P6 — Communication soignant
 
+P6 est l'agent qui conserve et présente les alertes confirmées, notifie les contacts Telegram autorisés et transmet les signalements de fausse alerte à P2. Pour l'installation complète depuis Git, préparer les variables décrites dans le [guide général](../README.md), puis lancer le projet avec `RUN_THIS_PROJECT.bat` ou `bash scripts/run-project.sh` depuis la racine.
+
 P6 reçoit les décisions de P2 sur `site/+/decision`. Les alertes `alerte_confirmee` sont conservées dans SQLite et présentées en direct dans un tableau de bord web local. Les décisions `alerte_rejetee` ne déclenchent aucune notification.
 
 Le tableau de bord permet d’acquitter une alerte ou de la signaler comme fausse. Dans ce dernier cas, P6 publie le message contractuel sur `site/{chambre}/annulation` pour que P2 arrête les relances. Lors du premier affichage, P6 enregistre `t_notification` et publie `site/{chambre}/notification`; P7 mesure le délai décision → affichage dans Grafana.
@@ -17,6 +19,8 @@ docker compose up --build -d
 Ouvrir <http://localhost:8080>. L’interface est publiée uniquement sur la boucle locale de la machine hôte. Les données et horodatages sont conservés dans le volume Docker `comm-data`.
 
 Pour utiliser le broker et le réseau P5 Containerlab actifs, suivre le profil intégré décrit dans [`reseau/containerlab/INTEGRATION_AGENTS_P5.md`](../reseau/containerlab/INTEGRATION_AGENTS_P5.md). Dans ce profil, l’interface est à `http://10.10.30.40:8080` depuis le VLAN Admin.
+
+Dans le profil général recommandé, l'accès local passe par le proxy du labo : tableau à `http://localhost:18080` et vue P1 à `http://localhost:18080/vision`. L'agent s'appelle `gl3-agent-comm`; consulter ses journaux avec `docker logs --tail 100 gl3-agent-comm` dans Ubuntu/WSL.
 
 ## Notifications Telegram
 

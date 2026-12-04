@@ -20,7 +20,7 @@ Le service Vision est dans le profil Compose `vision`, car le nœud `edge` Conta
 
 - Caméra Linux disponible dans Ubuntu : ajouter `-f docker-compose.agents-camera.yml` et, si besoin, définir `VISION_CAMERA_DEVICE` (par défaut `/dev/video0`).
 - Fichier vidéo : définir `VISION_VIDEO_PATH` avec un chemin visible depuis Ubuntu/WSL et ajouter `-f docker-compose.agents-video.yml`.
-- Les fichiers vidéo locaux sont lus trois fois par défaut, puis P1 s'arrête. Modifier `VISION_VIDEO_REPEAT_COUNT` pour choisir un autre nombre de passages.
+- Le lanceur général lit les fichiers vidéo six fois par défaut, puis P1 s'arrête. Modifier `VISION_VIDEO_REPEAT_COUNT` pour choisir un autre nombre de passages.
 - Source réseau compatible OpenCV : définir `VISION_VIDEO_SOURCE` avec son URI.
 
 Sans source vidéo accessible, P1 ne peut pas démarrer correctement.

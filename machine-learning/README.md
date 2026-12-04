@@ -32,3 +32,29 @@ python machine-learning/model_training.py machine-learning/events_p2_augmented.c
 ```
 
 `model_training.py` exige une colonne `video` (ou `video_id`/`id_video`) et au moins cinq vidéos distinctes par classe. Le fichier synthétique `evenements025.csv` ne doit pas servir à entraîner le modèle de production.
+# P2 — Agent de vérification (complément de déploiement)
+
+Ce dossier contient le service `agent_verif.py`, le modèle de filtre et les outils de reproductibilité. Le guide ci-dessous détaille l'entraînement et les métriques ; cette section précise son raccordement au système complet.
+
+## Contrat d'exécution
+
+- Entrées MQTT : `site/+/chute` et `site/+/annulation`.
+- Sortie : décision sur `site/{chambre}/decision`, avec `ref_id` vers l'événement P1 et l'horodatage de détection.
+- L'annulation d'une fausse alerte informe P2 et arrête les relances associées ; les doublons d'un `chute_id` déjà traité ne produisent pas une seconde décision.
+- Broker intégré : P5 TLS/mTLS sur `10.10.30.10:8883`. P2 partage l'espace réseau du nœud `clab-gl3-supervision`.
+- Conteneur : `gl3-agent-verif`. L'image Docker copie le code P2 et l'artefact `filtre.joblib`.
+
+## Démarrage recommandé
+
+Pour un nouvel utilisateur, préparer la configuration de P3/P4/P7 puis utiliser le lanceur à la racine du dépôt : [`../README.md`](../README.md). Pour un redéploiement limité, depuis Ubuntu/WSL dans `reseau/containerlab/` :
+
+```bash
+docker compose --profile vision -p gl3-p5-agents \
+  -f docker-compose.agents.yml up --build -d verif
+```
+
+Le réseau Containerlab et les certificats de client P5 doivent déjà exister. L'intégration détaillée est dans [`../reseau/containerlab/INTEGRATION_AGENTS_P5.md`](../reseau/containerlab/INTEGRATION_AGENTS_P5.md). Les journaux s'affichent avec `docker logs --tail 100 gl3-agent-verif`.
+
+## Modèle et portée des scores
+
+L'artefact livré utilise les variables disponibles de l'événement Vision (`confiance`, `vitesse_descente`). Le seuil configuré et les résultats de validation sont décrits dans ce README. Les métriques proviennent d'un jeu Le2i augmenté par des candidats hors échantillon ; les vidéos d'une même scène restent groupées. Ces mesures de validation ne sont pas une garantie de performance en production.

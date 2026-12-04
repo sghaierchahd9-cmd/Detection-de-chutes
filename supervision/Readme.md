@@ -1,5 +1,7 @@
 # P7 — Supervision
 
+Ce guide correspond au service `supervision-agent` du Compose intégré (`gl3-agent-supervision`). Il reçoit les événements des autres agents via le broker P5, expose ses métriques à Prometheus, et alimente les tableaux Grafana. Pour un clone neuf et le démarrage de tous les composants, suivre le [guide général](../README.md).
+
 Cette partie ajoute l’agent Supervision, les métriques Prometheus et un tableau Grafana. Elle s’appuie sur `Agent_skeleton/base_agent.py` et sur le contrat MQTT v1.0.
 
 ## Ce qui est surveillé
@@ -10,6 +12,17 @@ Cette partie ajoute l’agent Supervision, les métriques Prometheus et un table
 - Les décisions permettent de mesurer le délai entre `t_detection` et l’horodatage de la décision.
 - Les résultats P4 sur `agents/isolement/resultat` sont comptés par action (`isoler` / `lever`) et résultat (`ok` / `refuse` / `erreur`), puis affichés dans Grafana.
 - Les métriques Prometheus sont exposées sur le port 8000. Le tableau affiche l’état, les heartbeats manqués, les latences de vérification et de notification, les résultats d’isolement P4 et les compteurs d’alertes.
+
+## Démarrage intégré et dépannage
+
+Dans le profil Containerlab du projet, P7 partage l'espace réseau du nœud `clab-gl3-supervision`, consomme les certificats P5 générés localement et lit `config/common.env`. Le lanceur général démarre aussi Prometheus et Grafana ; ne pas lancer en parallèle le Compose autonome de ce dossier.
+
+- Grafana local : <http://localhost:13000>
+- Prometheus local : <http://localhost:19090>
+- Métriques P7 : port 8000 dans le namespace supervision, collectées par Prometheus.
+- État et journaux : `docker ps --filter name=gl3-agent-supervision` et `docker logs --tail 100 gl3-agent-supervision` depuis Ubuntu/WSL.
+
+Les valeurs techniques de détection de panne s'appuient sur les heartbeats : un agent sans heartbeat au-delà de trois intervalles (15 secondes par défaut) est marqué hors ligne. Les compteurs Prometheus sont cumulatifs depuis le dernier démarrage ; un redémarrage de P7 réinitialise les compteurs mémoire.
 
 ## Démarrer la supervision
 

@@ -2,6 +2,80 @@
 
 Ce dépôt contient le laboratoire Containerlab P4/P5, les agents P1 à P7, le tableau des alertes, la supervision et les notifications Telegram. Sur ce PC Windows, le projet tourne dans Ubuntu/WSL avec Docker Engine natif.
 
+## Installation sur une nouvelle machine
+
+Ce parcours part d'un clone Git neuf. Le labo intégré est prévu pour Linux/Ubuntu ou Windows avec Ubuntu/WSL 2 et **Docker Engine natif dans Ubuntu**. Docker Desktop ne doit pas être le moteur de ce laboratoire : Containerlab doit créer les interfaces dans les espaces réseau du même daemon Docker.
+
+### 1. Cloner le dépôt
+
+Dans PowerShell :
+
+```powershell
+git clone https://github.com/sghaierchahd9-cmd/Detection-de-chutes.git
+cd Detection-de-chutes
+```
+
+Pour Windows, installer/activer WSL 2 et Ubuntu, puis installer Docker Engine et Containerlab dans Ubuntu selon leurs guides officiels : [Docker Engine pour Ubuntu](https://docs.docker.com/engine/install/ubuntu/) et [installation de Containerlab](https://containerlab.dev/install/). Ne pas activer l'intégration Docker Desktop pour cette distribution Ubuntu.
+
+### 2. Vérifier le moteur et Containerlab
+
+Dans PowerShell, démarrer le daemon Ubuntu si nécessaire :
+
+```powershell
+wsl -d Ubuntu -u root -- service docker start
+wsl -d Ubuntu -- docker info --format '{{.OperatingSystem}}'
+wsl -d Ubuntu -- containerlab version
+```
+
+La première commande doit rapporter Ubuntu/Linux, et non Docker Desktop. Les nœuds et agents du projet sont lancés par le moteur Docker natif WSL.
+
+### 3. Préparer les réglages locaux requis
+
+Dans Ubuntu/WSL, se placer à la racine du clone. Par exemple, pour le chemin Windows du poste d'origine :
+
+```bash
+cd "/mnt/c/Users/ons sassi/Downloads/rizou/Detection-de-chutes"
+cp config/securite.env.example config/securite.env
+cp config/isolement.env.example config/isolement.env
+cp supervision/.env.example supervision/.env
+cp config/telegram.env.example config/telegram.env
+```
+
+Éditer localement les fichiers créés avant le premier lancement :
+
+- Dans `config/securite.env` et `config/isolement.env`, définir **le même** `ISOLEMENT_API_TOKEN` aléatoire et privé. L'exécuteur P4 reste `docker` dans le profil du labo ; P3 reste en mode alerte seule (`AUTORISER_ISOLEMENT=0`) par défaut.
+- Dans `supervision/.env`, définir un mot de passe Grafana local.
+- Pour Telegram, renseigner `TELEGRAM_BOT_TOKEN` et `TELEGRAM_CHAT_IDS` dans `config/telegram.env`. Cette configuration est facultative pour démarrer le reste du projet, mais nécessaire pour recevoir des notifications Telegram.
+- `config/common.env` est suivi par Git et fournit la configuration MQTT de développement du dépôt. Pour un déploiement autre que le laboratoire de test, remplacer les paramètres et certificats par ceux de l'environnement concerné.
+
+Ces fichiers locaux sont ignorés par Git. Ne jamais ajouter de jeton, mot de passe ou clé privée au dépôt. Les scripts créent automatiquement `config/project.env` depuis son exemple et les certificats TLS de test P5 lors du premier déploiement.
+
+Si le dépôt est cloné ailleurs ou avec un autre nom de compte Windows, remplacer uniquement le chemin de la commande `cd` par le chemin WSL correspondant au dossier du clone.
+
+### 4. Configurer la caméra ou la vidéo
+
+Le démarrage par défaut choisit `/dev/video0`. Sous WSL, la caméra doit d'abord être attachée à Ubuntu et apparaître dans `ls /dev/video*`. Si elle n'est pas disponible, renseigner une vidéo lisible depuis WSL dans `config/project.env` :
+
+```dotenv
+VISION_MODE=video
+VISION_VIDEO_PATH="/mnt/c/Users/mon-compte/Videos/demo.mp4"
+VISION_VIDEO_REPEAT_COUNT=6
+```
+
+Le fichier `config/project.env` est créé au premier lancement. Remettre `VISION_MODE=camera` pour revenir à la webcam.
+
+### 5. Démarrer, ouvrir et arrêter
+
+Depuis la racine du clone, double-cliquer `RUN_THIS_PROJECT.bat`, ou dans Ubuntu/WSL exécuter :
+
+```bash
+bash scripts/run-project.sh
+```
+
+Le premier démarrage construit les images, crée le réseau Containerlab, génère les certificats locaux et démarre les agents. Il peut télécharger des images depuis Internet. Les interfaces locales sont Grafana `http://localhost:13000`, Prometheus `http://localhost:19090`, tableau P6 `http://localhost:18080` et vue caméra P1 `http://localhost:18080/vision`.
+
+Arrêt propre depuis la racine : double-cliquer `STOP_PROJECT.bat`, ou exécuter `bash scripts/stop-project.sh` dans Ubuntu/WSL. Cela arrête les agents et le labo, tout en laissant le daemon Docker démarré.
+
 ## Démarrage en un clic
 
 1. Démarre Ubuntu/WSL et vérifie que Docker Engine natif répond. Docker Desktop ne doit pas fournir le moteur à la distribution Ubuntu, car Containerlab doit créer les liens réseau dans le même moteur.

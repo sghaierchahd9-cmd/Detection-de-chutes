@@ -1,5 +1,22 @@
 # P3 - Agent de sécurité
 
+> Guide de l'agent P3 (nom de fichier conservé pour compatibilité). Pour le lancement intégré depuis un clone propre, voir le [guide général](../README.md).
+
+## Raccordement à P4–P7
+
+Le conteneur intégré est `gl3-agent-securite`, construit depuis `securite/Dockerfile` et configuré avec `config/securite.env`. Il utilise le broker TLS/mTLS P5 (`10.10.30.10:8883`), les journaux Mosquitto et Suricata en lecture seule, l'inventaire P4 et son propre certificat client. En Containerlab, P3 partage le namespace de `clab-gl3-supervision` avec les autres agents non-Vision.
+
+P3 publie les alertes sur `securite/alerte` et les ordres P4 sur `securite/isolement`. Le paramètre `AUTORISER_ISOLEMENT=0` garde le mode alerte seule. Le passer à `1` autorise une action qui peut isoler réellement une passerelle du labo et déconnecter P1 ; ne l'activer que pour une démonstration dans Containerlab.
+
+Depuis la racine dans Ubuntu/WSL, le démarrage de tout le système s'effectue avec `bash scripts/run-project.sh`. Pour reconstruire seulement P3 après le déploiement complet, lancer dans `reseau/containerlab/` :
+
+```bash
+docker compose --profile vision -p gl3-p5-agents \
+  -f docker-compose.agents.yml up --build -d --no-deps securite
+```
+
+État et journaux : `docker ps --filter name=gl3-agent-securite` et `docker logs --tail 100 gl3-agent-securite`. Garder les valeurs de `config/securite.env` et le jeton API P4 privés.
+
 ## Fonctionnement
 
 `agent_securite.py` conserve les contrôles explicables et charge l’Isolation Forest `modele/isolation_forest.joblib` au démarrage. Il observe `site/#` et `agents/#`, vérifie les champs MQTT communs, la cohérence source/topic et la taille des messages, et détecte les floods. Le topic `site/{chambre}/notification` publié par `comm` fait partie des topics autorisés.

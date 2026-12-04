@@ -1,4 +1,8 @@
-# Réseau — P4 (Réseau A) + P5 (Réseau B)
+# P5 — Réseau de transport et laboratoire P4/P5
+
+Ce dossier est le guide de l'infrastructure réseau utilisée par tous les agents. P5 fournit les brokers MQTT redondants, TLS/mTLS, WireGuard, HAProxy/Keepalived et les outils de mesure. Containerlab contient également le pare-feu, les VLAN, Suricata et les nœuds du labo, utilisés par P3/P4.
+
+Pour cloner et démarrer P1–P7 sur une nouvelle machine, commencer par le [guide général](../README.md). Ce document décrit les composants et le déploiement réseau autonome.
 
 Ce dossier contient tout le réseau du projet : le labo containerlab (P4), le tunnel
 WireGuard et la priorité (P5), la haute disponibilité du broker (P5) et les mesures (P5).
